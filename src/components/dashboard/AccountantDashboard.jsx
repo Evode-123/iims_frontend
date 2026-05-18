@@ -1,13 +1,165 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  DollarSign, TrendingUp, TrendingDown, AlertTriangle, CheckCircle, 
-  Clock, FileText, Users, CreditCard, BarChart3, Activity, 
-  ArrowUpRight, ArrowDownRight, Loader, RefreshCw, Briefcase,
-  Calculator, PieChart, TrendingDown as TrendingDownIcon, Wallet
+import {
+  DollarSign, TrendingUp, TrendingDown, AlertTriangle, CheckCircle,
+  Clock, FileText, Users, CreditCard, BarChart3, Activity,
+  ArrowUpRight, Loader, RefreshCw, Briefcase,
+  Calculator, PieChart, TrendingDown as TrendingDownIcon, ChevronRight,
+  Zap
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import orderApiService from '../../services/orderApiService';
 
+/* ── style block ── */
+const DASH_STYLE = `
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap');
+
+  .ac-dash { font-family: 'Inter', sans-serif; }
+  .ac-dash .num { font-family: 'Plus Jakarta Sans', sans-serif; font-variant-numeric: tabular-nums; }
+
+  .ac-card {
+    background: #fff;
+    border: 1px solid #dde3ec;
+    border-radius: 12px;
+    transition: box-shadow .18s, transform .18s;
+  }
+  .ac-card:hover { box-shadow: 0 4px 16px rgba(0,0,0,.08); transform: translateY(-1px); }
+
+  .ac-stat {
+    border-radius: 10px;
+    padding: 12px 14px;
+    display: flex; flex-direction: column; gap: 6px;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: box-shadow .18s, transform .18s;
+  }
+  .ac-stat:hover { box-shadow: 0 6px 20px rgba(0,0,0,.11); transform: translateY(-2px); }
+
+  .ac-pill {
+    display: inline-flex; align-items: center; gap: 3px;
+    padding: 2px 7px; border-radius: 20px; font-size: 10px; font-weight: 600;
+  }
+
+  .ac-bar { height: 5px; border-radius: 999px; background: #e2e8f0; overflow: hidden; }
+  .ac-fill { height: 100%; border-radius: 999px; transition: width .6s cubic-bezier(.4,0,.2,1); }
+
+  @keyframes ac-pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+  .ac-pulse { animation: ac-pulse 2s infinite; }
+
+  @keyframes ac-fadein { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:none} }
+  .ac-fadein { animation: ac-fadein .3s ease both; }
+  .ac-d1{animation-delay:.05s} .ac-d2{animation-delay:.10s}
+  .ac-d3{animation-delay:.15s} .ac-d4{animation-delay:.20s}
+`;
+
+/* ── palette ── */
+const C = {
+  teal:   { bg: '#0d9488', light: '#f0fdfa', border: '#99f6e4', text: '#0f766e' },
+  violet: { bg: '#7c3aed', light: '#f5f3ff', border: '#ddd6fe', text: '#6d28d9' },
+  amber:  { bg: '#d97706', light: '#fffbeb', border: '#fde68a', text: '#b45309' },
+  emerald:{ bg: '#059669', light: '#ecfdf5', border: '#a7f3d0', text: '#047857' },
+  rose:   { bg: '#e11d48', light: '#fff1f2', border: '#fecdd3', text: '#be123c' },
+  slate:  { bg: '#475569', light: '#f8fafc', border: '#e2e8f0', text: '#334155' },
+  indigo: { bg: '#4338ca', light: '#eef2ff', border: '#c7d2fe', text: '#3730a3' },
+  blue:   { bg: '#2563eb', light: '#eff6ff', border: '#bfdbfe', text: '#1d4ed8' },
+};
+
+/* ── stat card ── */
+const StatCard = ({ icon: Icon, label, value, sub, color = C.slate, onClick, alert: hasAlert, delay = '' }) => (
+  <div
+    className={`ac-stat ac-fadein ${delay}`}
+    style={{ background: color.light, border: `1px solid ${color.border}` }}
+    onClick={onClick}
+  >
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+      <div style={{ background: color.bg + '18', borderRadius: 7, padding: 6, display: 'inline-flex' }}>
+        <Icon size={14} style={{ color: color.bg }} />
+      </div>
+      {hasAlert && (
+        <span className="ac-pulse" style={{ width: 6, height: 6, borderRadius: '50%', background: '#ef4444', display: 'block' }} />
+      )}
+    </div>
+    <div>
+      <div style={{ fontSize: 20, fontWeight: 800, color: color.text, lineHeight: 1.1, fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
+        {value}
+      </div>
+      <div style={{ fontSize: 10, fontWeight: 600, color: color.text, opacity: .75, textTransform: 'uppercase', letterSpacing: '.5px' }}>
+        {label}
+      </div>
+      {sub && <div style={{ fontSize: 10, color: '#94a3b8', marginTop: 2 }}>{sub}</div>}
+    </div>
+  </div>
+);
+
+/* ── section header ── */
+const SectionHead = ({ icon: Icon, title, action, onAction }) => (
+  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+      <Icon size={13} style={{ color: '#64748b' }} />
+      <span style={{ fontSize: 12, fontWeight: 700, color: '#1e293b', letterSpacing: '.2px' }}>{title}</span>
+    </div>
+    {action && (
+      <button
+        onClick={onAction}
+        style={{ fontSize: 11, fontWeight: 600, color: '#6366f1', background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 2 }}
+      >
+        {action} <ChevronRight size={11} />
+      </button>
+    )}
+  </div>
+);
+
+/* ── alert banner ── */
+const AlertBanner = ({ icon: Icon, title, body, actions, color }) => (
+  <div
+    className="ac-fadein"
+    style={{ background: `linear-gradient(135deg, ${color.bg}, ${color.bg}dd)`, borderRadius: 10, padding: '10px 14px', display: 'flex', alignItems: 'flex-start', gap: 10, color: '#fff' }}
+  >
+    <div style={{ background: 'rgba(255,255,255,.18)', borderRadius: 7, padding: 6, flexShrink: 0 }}>
+      <Icon size={15} color="#fff" />
+    </div>
+    <div style={{ flex: 1, minWidth: 0 }}>
+      <div style={{ fontWeight: 700, fontSize: 12, marginBottom: 2 }}>{title}</div>
+      <div style={{ fontSize: 11, opacity: .88, lineHeight: 1.5 }}>{body}</div>
+    </div>
+    <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+      {actions.map((a, i) => (
+        <button
+          key={i}
+          onClick={a.onClick}
+          style={{ background: 'rgba(255,255,255,.2)', border: '1px solid rgba(255,255,255,.3)', borderRadius: 7, padding: '4px 9px', fontSize: 10, fontWeight: 700, color: '#fff', cursor: 'pointer', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: 3 }}
+        >
+          {a.label} <ArrowUpRight size={10} />
+        </button>
+      ))}
+    </div>
+  </div>
+);
+
+/* ── activity row ── */
+const ActivityRow = ({ activity, formatCurrency, formatTimeAgo, isLast }) => {
+  const isReceivable = activity.type === 'RECEIVABLE_PAYMENT';
+  const col = isReceivable ? C.emerald : C.blue;
+  const Icon = isReceivable ? DollarSign : CreditCard;
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderBottom: isLast ? 'none' : '1px solid #f1f5f9' }}>
+      <div style={{ width: 28, height: 28, borderRadius: '50%', background: col.light, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+        <Icon size={13} style={{ color: col.bg }} />
+      </div>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ fontSize: 11, fontWeight: 600, color: '#1e293b' }}>{activity.title}</div>
+        <div style={{ fontSize: 10, color: '#94a3b8', marginTop: 1 }}>{activity.description}</div>
+      </div>
+      <div style={{ textAlign: 'right', flexShrink: 0 }}>
+        <div style={{ fontSize: 10, color: '#94a3b8' }}>{formatTimeAgo(activity.timestamp)}</div>
+        <div style={{ fontSize: 10, color: '#64748b', marginTop: 1 }}>{activity.performedBy}</div>
+      </div>
+    </div>
+  );
+};
+
+/* ══════════════════════════════════
+   MAIN COMPONENT
+══════════════════════════════════ */
 const AccountantDashboard = ({ setActivePage }) => {
   const { user, token } = useAuth();
   const [loading, setLoading] = useState(true);
@@ -15,654 +167,378 @@ const AccountantDashboard = ({ setActivePage }) => {
   const [stats, setStats] = useState(null);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    fetchDashboardData();
-  }, []);
+  useEffect(() => { fetchDashboardData(); }, []);
 
   const fetchDashboardData = async (isRefresh = false) => {
-    if (isRefresh) {
-      setRefreshing(true);
-    } else {
-      setLoading(true);
-    }
-    
+    isRefresh ? setRefreshing(true) : setLoading(true);
     setError('');
-    
     try {
-      // Get current month date range
       const now = new Date();
       const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
       const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59);
 
-      // Fetch all financial data in parallel
-      const [
-        receivables,
-        payables,
-        cashFlowData,
-        profitLossData,
-        receivablesSummary,
-        payablesSummary
-      ] = await Promise.all([
+      const [receivables, payables, cashFlowData, profitLossData, receivablesSummary, payablesSummary] = await Promise.all([
         orderApiService.getAllAccountsReceivable(token),
         orderApiService.getAllAccountsPayable(token),
         orderApiService.getCashFlowStatement(token, startOfMonth.toISOString(), endOfMonth.toISOString()),
         orderApiService.getProfitLossStatement(token, startOfMonth.toISOString(), endOfMonth.toISOString()),
         orderApiService.getAccountsReceivableSummary(token),
-        orderApiService.getAccountsPayableSummary(token)
+        orderApiService.getAccountsPayableSummary(token),
       ]);
 
-      // Calculate statistics
-      const unpaidReceivables = receivables.filter(ar => 
-        ar.status === 'PENDING' || ar.status === 'OVERDUE' || ar.status === 'PARTIAL_PAID'
-      );
+      const unpaidReceivables = receivables.filter(ar => ['PENDING','OVERDUE','PARTIAL_PAID'].includes(ar.status));
       const overdueReceivables = receivables.filter(ar => ar.status === 'OVERDUE');
-      
-      const unpaidPayables = payables.filter(ap => 
-        ap.status === 'PENDING' || ap.status === 'OVERDUE' || ap.status === 'PARTIAL_PAID'
-      );
+      const unpaidPayables = payables.filter(ap => ['PENDING','OVERDUE','PARTIAL_PAID'].includes(ap.status));
       const overduePayables = payables.filter(ap => ap.status === 'OVERDUE');
 
-      const totalReceivablesAmount = unpaidReceivables.reduce((sum, ar) => sum + parseFloat(ar.balanceDue || 0), 0);
-      const totalOverdueReceivables = overdueReceivables.reduce((sum, ar) => sum + parseFloat(ar.balanceDue || 0), 0);
-      
-      const totalPayablesAmount = unpaidPayables.reduce((sum, ap) => sum + parseFloat(ap.balanceDue || 0), 0);
-      const totalOverduePayables = overduePayables.reduce((sum, ap) => sum + parseFloat(ap.balanceDue || 0), 0);
+      const totalReceivablesAmount = unpaidReceivables.reduce((s, ar) => s + parseFloat(ar.balanceDue || 0), 0);
+      const totalOverdueReceivables = overdueReceivables.reduce((s, ar) => s + parseFloat(ar.balanceDue || 0), 0);
+      const totalPayablesAmount = unpaidPayables.reduce((s, ap) => s + parseFloat(ap.balanceDue || 0), 0);
+      const totalOverduePayables = overduePayables.reduce((s, ap) => s + parseFloat(ap.balanceDue || 0), 0);
 
-      // Get recent activities
       const recentActivities = [];
-      
-      // Add recent receivable payments
       receivables.slice(0, 5).forEach(ar => {
-        if (ar.paymentHistory && ar.paymentHistory.length > 0) {
-          const lastPayment = ar.paymentHistory[ar.paymentHistory.length - 1];
-          recentActivities.push({
-            type: 'RECEIVABLE_PAYMENT',
-            title: 'Payment Received',
-            description: `${ar.customerName} paid ${formatCurrency(lastPayment.amountPaid)} RWF`,
-            performedBy: lastPayment.recordedBy || 'System',
-            timestamp: lastPayment.paymentDate
-          });
+        if (ar.paymentHistory?.length > 0) {
+          const last = ar.paymentHistory[ar.paymentHistory.length - 1];
+          recentActivities.push({ type: 'RECEIVABLE_PAYMENT', title: 'Payment received', description: `${ar.customerName} paid ${formatCurrency(last.amountPaid)} RWF`, performedBy: last.recordedBy || 'System', timestamp: last.paymentDate });
         }
       });
-
-      // Add recent payable payments
       payables.slice(0, 5).forEach(ap => {
-        if (ap.paymentHistory && ap.paymentHistory.length > 0) {
-          const lastPayment = ap.paymentHistory[ap.paymentHistory.length - 1];
-          recentActivities.push({
-            type: 'PAYABLE_PAYMENT',
-            title: 'Payment Made',
-            description: `Paid ${formatCurrency(lastPayment.amountPaid)} RWF to ${ap.vendorName}`,
-            performedBy: lastPayment.recordedBy || 'System',
-            timestamp: lastPayment.paymentDate
-          });
+        if (ap.paymentHistory?.length > 0) {
+          const last = ap.paymentHistory[ap.paymentHistory.length - 1];
+          recentActivities.push({ type: 'PAYABLE_PAYMENT', title: 'Payment made', description: `Paid ${formatCurrency(last.amountPaid)} RWF to ${ap.vendorName}`, performedBy: last.recordedBy || 'System', timestamp: last.paymentDate });
         }
       });
-
-      // Sort by most recent
       recentActivities.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
 
       setStats({
-        // Receivables
         totalReceivables: totalReceivablesAmount,
         unpaidReceivablesCount: unpaidReceivables.length,
         overdueReceivablesCount: overdueReceivables.length,
         totalOverdueReceivables,
         receivablesSummary,
-
-        // Payables
         totalPayables: totalPayablesAmount,
         unpaidPayablesCount: unpaidPayables.length,
         overduePayablesCount: overduePayables.length,
         totalOverduePayables,
         payablesSummary,
-
-        // Cash Flow
         cashPosition: cashFlowData.endingCashBalance,
         netCashFlow: cashFlowData.netCashFlow,
         totalInflow: cashFlowData.cashInflows.totalCashInflow,
         totalOutflow: cashFlowData.cashOutflows.totalCashOutflow,
-
-        // Profit & Loss
         netProfit: profitLossData.netProfit,
         netProfitMargin: profitLossData.netProfitMargin,
         totalRevenue: profitLossData.revenue.totalRevenue,
         totalExpenses: profitLossData.costOfGoodsSold.totalCOGS + profitLossData.operatingExpenses.totalOperatingExpenses,
         grossProfit: profitLossData.grossProfit,
         grossProfitMargin: profitLossData.grossProfitMargin,
-
-        // Activities
         recentActivities: recentActivities.slice(0, 8),
-
-        // Alert counts
-        criticalAlerts: overdueReceivables.length + overduePayables.length
+        criticalAlerts: overdueReceivables.length + overduePayables.length,
       });
-
     } catch (err) {
       console.error('Error fetching dashboard data:', err);
       setError('Failed to load dashboard data: ' + err.message);
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
+    } finally { setLoading(false); setRefreshing(false); }
   };
 
-  const handleRefresh = () => {
-    fetchDashboardData(true);
-  };
-
-  const formatCurrency = (amount) => {
-    return new Intl.NumberFormat('en-RW', {
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0
-    }).format(amount || 0);
-  };
+  const formatCurrency = (amount) =>
+    new Intl.NumberFormat('en-RW', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(amount || 0);
 
   const formatTimeAgo = (timestamp) => {
-    if (!timestamp) return 'Unknown time';
-    
-    const now = new Date();
-    const activityTime = new Date(timestamp);
-    const diffInSeconds = Math.floor((now - activityTime) / 1000);
-    
-    if (diffInSeconds < 60) return 'Just now';
-    if (diffInSeconds < 3600) return `${Math.floor(diffInSeconds / 60)}m ago`;
-    if (diffInSeconds < 86400) return `${Math.floor(diffInSeconds / 3600)}h ago`;
-    if (diffInSeconds < 172800) return 'Yesterday';
-    return `${Math.floor(diffInSeconds / 86400)}d ago`;
+    if (!timestamp) return 'Unknown';
+    const diff = Math.floor((new Date() - new Date(timestamp)) / 1000);
+    if (diff < 60) return 'Just now';
+    if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
+    if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
+    if (diff < 172800) return 'Yesterday';
+    return `${Math.floor(diff / 86400)}d ago`;
   };
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-screen">
-        <div className="text-center">
-          <Loader className="w-16 h-16 text-primary-600 animate-spin mx-auto" />
-          <p className="mt-4 text-gray-600 text-lg">Loading dashboard...</p>
-        </div>
-      </div>
-    );
-  }
+  if (loading) return (
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '16rem' }}>
+      <Loader className="animate-spin" size={28} style={{ color: '#4338ca' }} />
+    </div>
+  );
 
-  if (error) {
-    return (
-      <div className="p-6">
-        <div className="bg-red-50 border border-red-200 text-red-700 rounded-xl p-6 text-center">
-          <AlertTriangle className="w-12 h-12 text-red-600 mx-auto mb-3" />
-          <p className="text-lg font-semibold mb-2">Error Loading Dashboard</p>
-          <p>{error}</p>
-          <button 
-            onClick={() => fetchDashboardData()}
-            className="mt-4 px-6 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
-          >
-            Try Again
-          </button>
-        </div>
-      </div>
-    );
-  }
+  if (error) return (
+    <div className="ac-card" style={{ padding: 24, textAlign: 'center' }}>
+      <AlertTriangle size={28} style={{ color: '#e11d48', margin: '0 auto 8px' }} />
+      <p style={{ fontSize: 12, color: '#64748b', marginBottom: 12 }}>{error}</p>
+      <button onClick={() => fetchDashboardData()} style={{ padding: '6px 16px', background: '#4338ca', color: '#fff', border: 'none', borderRadius: 8, fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
+        Try Again
+      </button>
+    </div>
+  );
+
+  const expenseRatio = stats?.totalRevenue > 0
+    ? Math.min(100, (stats.totalExpenses / stats.totalRevenue) * 100)
+    : 0;
+  const outflowRatio = stats?.totalInflow > 0
+    ? Math.min(100, (stats.totalOutflow / stats.totalInflow) * 100)
+    : 0;
 
   return (
-    <div className="space-y-6">
-      {/* Header with Refresh */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+    <div className="ac-dash" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <style>{DASH_STYLE}</style>
+
+      {/* Header */}
+      <div className="ac-fadein" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <div>
-          <h1 className="text-3xl font-bold text-gray-800">
-            Welcome back, {user?.firstName || 'Accountant'}! 👋
+          <h1 style={{ fontSize: 18, fontWeight: 800, color: '#0f172a', margin: 0, lineHeight: 1.2 }}>
+            Financial Dashboard
           </h1>
-          <p className="text-gray-600 mt-1">Here's your financial overview for today</p>
+          <p style={{ fontSize: 11, color: '#64748b', margin: '2px 0 0' }}>
+            Welcome back, <strong style={{ color: '#1e293b' }}>{user?.firstName || 'Accountant'}</strong> · {new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
+          </p>
         </div>
         <button
-          onClick={handleRefresh}
+          onClick={() => fetchDashboardData(true)}
           disabled={refreshing}
-          className="flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors disabled:opacity-50"
+          className="ac-card"
+          style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '5px 10px', fontSize: 11, fontWeight: 600, color: '#475569', cursor: 'pointer', background: '#fff', opacity: refreshing ? .6 : 1 }}
         >
-          <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
-          {refreshing ? 'Refreshing...' : 'Refresh'}
+          <RefreshCw size={12} className={refreshing ? 'animate-spin' : ''} />
+          {refreshing ? 'Refreshing…' : 'Refresh'}
         </button>
       </div>
 
-      {/* Critical Alerts Banner */}
+      {/* Alert banner */}
       {stats?.criticalAlerts > 0 && (
-        <div className="bg-gradient-to-r from-orange-500 to-red-500 rounded-2xl shadow-lg p-6 text-white">
-          <div className="flex items-start gap-4">
-            <div className="w-14 h-14 bg-white bg-opacity-20 rounded-full flex items-center justify-center flex-shrink-0">
-              <AlertTriangle className="w-8 h-8 animate-pulse" />
-            </div>
-            <div className="flex-1">
-              <h3 className="text-2xl font-bold mb-2">
-                Action Required!
-              </h3>
-              <p className="text-orange-50 mb-4 text-lg">
-                You have <strong className="text-white">{stats.criticalAlerts}</strong> overdue account{stats.criticalAlerts !== 1 ? 's' : ''} that need immediate attention.
-                {stats.overdueReceivablesCount > 0 && ` ${stats.overdueReceivablesCount} receivable${stats.overdueReceivablesCount !== 1 ? 's' : ''}`}
-                {stats.overdueReceivablesCount > 0 && stats.overduePayablesCount > 0 && ' and'}
-                {stats.overduePayablesCount > 0 && ` ${stats.overduePayablesCount} payable${stats.overduePayablesCount !== 1 ? 's' : ''}`}.
-              </p>
-              <div className="flex flex-wrap gap-3">
-                {stats.overdueReceivablesCount > 0 && (
-                  <button
-                    onClick={() => setActivePage && setActivePage('accountant')}
-                    className="px-6 py-3 bg-white text-orange-600 rounded-lg hover:bg-orange-50 transition-colors font-semibold flex items-center gap-2"
-                  >
-                    Review Receivables
-                    <ArrowUpRight className="w-5 h-5" />
-                  </button>
-                )}
-                {stats.overduePayablesCount > 0 && (
-                  <button
-                    onClick={() => setActivePage && setActivePage('accounts-payable')}
-                    className="px-6 py-3 bg-white text-orange-600 rounded-lg hover:bg-orange-50 transition-colors font-semibold flex items-center gap-2"
-                  >
-                    Review Payables
-                    <ArrowUpRight className="w-5 h-5" />
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
+        <AlertBanner
+          icon={AlertTriangle}
+          title={`Action required — ${stats.criticalAlerts} overdue account${stats.criticalAlerts !== 1 ? 's' : ''} need immediate attention`}
+          body={`${stats.overdueReceivablesCount > 0 ? `${stats.overdueReceivablesCount} receivable${stats.overdueReceivablesCount !== 1 ? 's' : ''}` : ''}${stats.overdueReceivablesCount > 0 && stats.overduePayablesCount > 0 ? ' · ' : ''}${stats.overduePayablesCount > 0 ? `${stats.overduePayablesCount} payable${stats.overduePayablesCount !== 1 ? 's' : ''}` : ''} past due date`}
+          color={C.amber}
+          actions={[
+            ...(stats.overdueReceivablesCount > 0 ? [{ label: 'Receivables', onClick: () => setActivePage?.('accountant') }] : []),
+            ...(stats.overduePayablesCount > 0 ? [{ label: 'Payables', onClick: () => setActivePage?.('accounts-payable') }] : []),
+          ]}
+        />
       )}
 
-      {/* Key Financial Metrics Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-        {/* Net Profit */}
-        <div className={`bg-gradient-to-br ${stats?.netProfit >= 0 ? 'from-emerald-500 to-emerald-600' : 'from-red-500 to-red-600'} rounded-2xl shadow-lg p-6 text-white transform hover:scale-105 transition-transform cursor-pointer`}
-             onClick={() => setActivePage && setActivePage('profit-loss')}>
-          <div className="flex items-center justify-between mb-4">
-            <div className="w-14 h-14 bg-white bg-opacity-20 rounded-xl flex items-center justify-center">
-              {stats?.netProfit >= 0 ? (
-                <TrendingUp className="w-8 h-8" />
-              ) : (
-                <TrendingDown className="w-8 h-8" />
-              )}
-            </div>
-            <Calculator className="w-6 h-6 text-white text-opacity-70" />
-          </div>
-          <p className="text-white text-opacity-90 text-sm font-medium mb-1">Net Profit (MTD)</p>
-          <h3 className="text-4xl font-bold mb-2">
-            {stats?.netProfit >= 0 ? '+' : ''}{formatCurrency(stats?.netProfit || 0)}
-          </h3>
-          <div className="flex items-center gap-2 text-sm text-white text-opacity-80">
-            <span>Margin: {(stats?.netProfitMargin || 0).toFixed(1)}%</span>
-          </div>
-        </div>
-
-        {/* Cash Position */}
-        <div className="bg-gradient-to-br from-blue-500 to-blue-600 rounded-2xl shadow-lg p-6 text-white transform hover:scale-105 transition-transform cursor-pointer"
-             onClick={() => setActivePage && setActivePage('cash-flow')}>
-          <div className="flex items-center justify-between mb-4">
-            <div className="w-14 h-14 bg-white bg-opacity-20 rounded-xl flex items-center justify-center">
-              <CreditCard className="w-8 h-8" />
-            </div>
-            {stats?.netCashFlow >= 0 ? (
-              <TrendingUp className="w-6 h-6 text-blue-200" />
-            ) : (
-              <TrendingDown className="w-6 h-6 text-blue-200" />
-            )}
-          </div>
-          <p className="text-blue-100 text-sm font-medium mb-1">Cash Position</p>
-          <h3 className="text-4xl font-bold mb-2">{formatCurrency(stats?.cashPosition || 0)}</h3>
-          <div className="flex items-center gap-2 text-sm text-blue-100">
-            <span className="w-2 h-2 bg-white rounded-full animate-pulse"></span>
-            {stats?.netCashFlow >= 0 ? '+' : ''}{formatCurrency(stats?.netCashFlow || 0)} this month
-          </div>
-        </div>
-
-        {/* Accounts Receivable */}
-        <div className="bg-gradient-to-br from-purple-500 to-purple-600 rounded-2xl shadow-lg p-6 text-white transform hover:scale-105 transition-transform cursor-pointer"
-             onClick={() => setActivePage && setActivePage('accountant')}>
-          <div className="flex items-center justify-between mb-4">
-            <div className="w-14 h-14 bg-white bg-opacity-20 rounded-xl flex items-center justify-center">
-              <Users className="w-8 h-8" />
-            </div>
-            {stats?.overdueReceivablesCount > 0 ? (
-              <AlertTriangle className="w-6 h-6 text-purple-200 animate-pulse" />
-            ) : (
-              <CheckCircle className="w-6 h-6 text-purple-200" />
-            )}
-          </div>
-          <p className="text-purple-100 text-sm font-medium mb-1">Accounts Receivable</p>
-          <h3 className="text-4xl font-bold mb-2">{formatCurrency(stats?.totalReceivables || 0)}</h3>
-          <p className="text-sm text-purple-100">
-            {stats?.unpaidReceivablesCount || 0} unpaid • {stats?.overdueReceivablesCount || 0} overdue
-          </p>
-        </div>
-
-        {/* Accounts Payable */}
-        <div className="bg-gradient-to-br from-amber-500 to-amber-600 rounded-2xl shadow-lg p-6 text-white transform hover:scale-105 transition-transform cursor-pointer"
-             onClick={() => setActivePage && setActivePage('accounts-payable')}>
-          <div className="flex items-center justify-between mb-4">
-            <div className="w-14 h-14 bg-white bg-opacity-20 rounded-xl flex items-center justify-center">
-              <Briefcase className="w-8 h-8" />
-            </div>
-            {stats?.overduePayablesCount > 0 ? (
-              <AlertTriangle className="w-6 h-6 text-amber-200 animate-pulse" />
-            ) : (
-              <CheckCircle className="w-6 h-6 text-amber-200" />
-            )}
-          </div>
-          <p className="text-amber-100 text-sm font-medium mb-1">Accounts Payable</p>
-          <h3 className="text-4xl font-bold mb-2">{formatCurrency(stats?.totalPayables || 0)}</h3>
-          <p className="text-sm text-amber-100">
-            {stats?.unpaidPayablesCount || 0} unpaid • {stats?.overduePayablesCount || 0} overdue
-          </p>
-        </div>
+      {/* 4 KPI stat cards */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 8 }}>
+        <StatCard
+          icon={stats?.netProfit >= 0 ? TrendingUp : TrendingDown}
+          label="Net profit (MTD)"
+          value={`${stats?.netProfit >= 0 ? '+' : ''}${formatCurrency(stats?.netProfit || 0)}`}
+          sub={`Margin: ${(stats?.netProfitMargin || 0).toFixed(1)}%`}
+          color={stats?.netProfit >= 0 ? C.emerald : C.rose}
+          onClick={() => setActivePage?.('profit-loss')}
+          delay="ac-d1"
+        />
+        <StatCard
+          icon={CreditCard}
+          label="Cash position"
+          value={formatCurrency(stats?.cashPosition || 0)}
+          sub={`${stats?.netCashFlow >= 0 ? '+' : ''}${formatCurrency(stats?.netCashFlow || 0)} this month`}
+          color={C.blue}
+          onClick={() => setActivePage?.('cash-flow')}
+          delay="ac-d2"
+        />
+        <StatCard
+          icon={Users}
+          label="Accounts receivable"
+          value={formatCurrency(stats?.totalReceivables || 0)}
+          sub={`${stats?.unpaidReceivablesCount || 0} unpaid · ${stats?.overdueReceivablesCount || 0} overdue`}
+          color={C.violet}
+          onClick={() => setActivePage?.('accountant')}
+          alert={stats?.overdueReceivablesCount > 0}
+          delay="ac-d3"
+        />
+        <StatCard
+          icon={Briefcase}
+          label="Accounts payable"
+          value={formatCurrency(stats?.totalPayables || 0)}
+          sub={`${stats?.unpaidPayablesCount || 0} unpaid · ${stats?.overduePayablesCount || 0} overdue`}
+          color={C.amber}
+          onClick={() => setActivePage?.('accounts-payable')}
+          alert={stats?.overduePayablesCount > 0}
+          delay="ac-d4"
+        />
       </div>
 
       {/* Revenue vs Expenses */}
-      <div className="bg-gradient-to-br from-indigo-500 to-indigo-600 rounded-2xl shadow-lg p-6 text-white">
-        <div className="flex items-center justify-between mb-6">
-          <div className="flex items-center gap-4">
-            <div className="w-16 h-16 bg-white bg-opacity-20 rounded-xl flex items-center justify-center">
-              <BarChart3 className="w-10 h-10" />
-            </div>
-            <div>
-              <p className="text-indigo-100 text-sm font-medium mb-1">Revenue vs Expenses (MTD)</p>
-              <div className="flex items-center gap-6">
-                <div>
-                  <p className="text-xs text-indigo-200">Revenue</p>
-                  <h3 className="text-3xl font-bold">{formatCurrency(stats?.totalRevenue || 0)}</h3>
-                </div>
-                <div>
-                  <p className="text-xs text-indigo-200">Expenses</p>
-                  <h3 className="text-3xl font-bold">{formatCurrency(stats?.totalExpenses || 0)}</h3>
-                </div>
-              </div>
-            </div>
+      <div className="ac-card ac-fadein" style={{ padding: '14px 16px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <BarChart3 size={13} style={{ color: '#64748b' }} />
+            <span style={{ fontSize: 12, fontWeight: 700, color: '#1e293b' }}>Revenue vs expenses (MTD)</span>
           </div>
           <button
-            onClick={() => setActivePage && setActivePage('profit-loss')}
-            className="px-6 py-3 bg-white bg-opacity-20 hover:bg-opacity-30 backdrop-blur-sm rounded-xl transition-all flex items-center gap-2"
+            onClick={() => setActivePage?.('profit-loss')}
+            style={{ display: 'flex', alignItems: 'center', gap: 3, fontSize: 11, fontWeight: 600, color: '#4338ca', background: 'none', border: 'none', cursor: 'pointer' }}
           >
-            <span className="font-medium">View P&L</span>
-            <ArrowUpRight className="w-5 h-5" />
+            View P&L <ArrowUpRight size={11} />
           </button>
         </div>
-        
-        {/* Progress Bar */}
-        <div className="space-y-2">
-          <div className="flex justify-between text-sm text-indigo-100">
-            <span>Revenue</span>
-            <span>100%</span>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 10 }}>
+          <div>
+            <div style={{ fontSize: 10, color: '#64748b', textTransform: 'uppercase', letterSpacing: '.4px', marginBottom: 2 }}>Revenue</div>
+            <div style={{ fontSize: 18, fontWeight: 700, color: '#047857', fontFamily: "'Plus Jakarta Sans', sans-serif" }}>{formatCurrency(stats?.totalRevenue || 0)}</div>
           </div>
-          <div className="w-full bg-white bg-opacity-20 rounded-full h-3 overflow-hidden">
-            <div className="bg-gradient-to-r from-emerald-400 to-emerald-500 h-3 rounded-full" style={{ width: '100%' }}></div>
+          <div>
+            <div style={{ fontSize: 10, color: '#64748b', textTransform: 'uppercase', letterSpacing: '.4px', marginBottom: 2 }}>Expenses</div>
+            <div style={{ fontSize: 18, fontWeight: 700, color: '#be123c', fontFamily: "'Plus Jakarta Sans', sans-serif" }}>{formatCurrency(stats?.totalExpenses || 0)}</div>
           </div>
-          <div className="flex justify-between text-sm text-indigo-100">
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, color: '#64748b' }}>
+            <span>Revenue</span><span>100%</span>
+          </div>
+          <div className="ac-bar"><div className="ac-fill" style={{ width: '100%', background: '#059669' }} /></div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, color: '#64748b' }}>
             <span>Expenses</span>
-            <span>{stats?.totalRevenue > 0 ? ((stats?.totalExpenses / stats?.totalRevenue) * 100).toFixed(1) : 0}%</span>
+            <span>{expenseRatio.toFixed(1)}%</span>
           </div>
-          <div className="w-full bg-white bg-opacity-20 rounded-full h-3 overflow-hidden">
-            <div 
-              className="bg-gradient-to-r from-red-400 to-red-500 h-3 rounded-full transition-all duration-500" 
-              style={{ width: `${stats?.totalRevenue > 0 ? Math.min(100, (stats?.totalExpenses / stats?.totalRevenue) * 100) : 0}%` }}
-            ></div>
-          </div>
+          <div className="ac-bar"><div className="ac-fill" style={{ width: `${expenseRatio}%`, background: '#e11d48' }} /></div>
         </div>
       </div>
 
-      {/* Financial Health Overview */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Cash Flow Summary */}
-        <div className="bg-white rounded-2xl shadow-lg border border-gray-200 p-6">
-          <div className="flex items-center justify-between mb-6">
-            <h3 className="text-xl font-bold text-gray-800 flex items-center gap-2">
-              <Activity className="w-6 h-6 text-blue-600" />
-              Cash Flow (This Month)
-            </h3>
-            <button 
-              onClick={() => setActivePage && setActivePage('cash-flow')}
-              className="text-blue-600 hover:text-blue-700 text-sm font-medium flex items-center gap-1"
-            >
-              View Details
-              <ArrowUpRight className="w-4 h-4" />
-            </button>
-          </div>
+      {/* Cash Flow + Profitability */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 10 }}>
 
-          <div className="space-y-4">
-            {/* Cash Inflows */}
+        {/* Cash Flow */}
+        <div className="ac-card ac-fadein" style={{ padding: '14px 16px' }}>
+          <SectionHead
+            icon={Activity}
+            title="Cash flow (this month)"
+            action="Details"
+            onAction={() => setActivePage?.('cash-flow')}
+          />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <div>
-              <div className="flex items-center justify-between mb-2">
-                <div className="flex items-center gap-2">
-                  <div className="w-3 h-3 bg-green-500 rounded-full"></div>
-                  <span className="text-gray-700 font-medium">Cash Inflows</span>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                  <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#059669', display: 'block' }} />
+                  <span style={{ fontSize: 11, color: '#475569' }}>Inflows</span>
                 </div>
-                <span className="text-2xl font-bold text-green-600">+{formatCurrency(stats?.totalInflow || 0)}</span>
+                <span style={{ fontSize: 13, fontWeight: 700, color: '#047857' }}>+{formatCurrency(stats?.totalInflow || 0)}</span>
               </div>
-              <div className="w-full bg-gray-200 rounded-full h-3 overflow-hidden">
-                <div className="bg-gradient-to-r from-green-500 to-green-600 h-3 rounded-full transition-all duration-500" style={{ width: '100%' }}></div>
-              </div>
+              <div className="ac-bar"><div className="ac-fill" style={{ width: '100%', background: '#059669' }} /></div>
             </div>
-
-            {/* Cash Outflows */}
             <div>
-              <div className="flex items-center justify-between mb-2">
-                <div className="flex items-center gap-2">
-                  <div className="w-3 h-3 bg-red-500 rounded-full"></div>
-                  <span className="text-gray-700 font-medium">Cash Outflows</span>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                  <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#e11d48', display: 'block' }} />
+                  <span style={{ fontSize: 11, color: '#475569' }}>Outflows</span>
                 </div>
-                <span className="text-2xl font-bold text-red-600">-{formatCurrency(stats?.totalOutflow || 0)}</span>
+                <span style={{ fontSize: 13, fontWeight: 700, color: '#be123c' }}>-{formatCurrency(stats?.totalOutflow || 0)}</span>
               </div>
-              <div className="w-full bg-gray-200 rounded-full h-3 overflow-hidden">
-                <div 
-                  className="bg-gradient-to-r from-red-500 to-red-600 h-3 rounded-full transition-all duration-500"
-                  style={{ width: `${stats?.totalInflow > 0 ? Math.min(100, (stats?.totalOutflow / stats?.totalInflow) * 100) : 0}%` }}
-                ></div>
-              </div>
+              <div className="ac-bar"><div className="ac-fill" style={{ width: `${outflowRatio}%`, background: '#e11d48' }} /></div>
             </div>
-
-            {/* Net Cash Flow */}
-            <div className="mt-6 pt-6 border-t border-gray-200">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm text-gray-600 mb-1">Net Cash Flow</p>
-                  <p className={`text-3xl font-bold ${stats?.netCashFlow >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                    {stats?.netCashFlow >= 0 ? '+' : ''}{formatCurrency(stats?.netCashFlow || 0)}
-                  </p>
-                </div>
-                <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center">
-                  {stats?.netCashFlow >= 0 ? (
-                    <TrendingUp className="w-8 h-8 text-blue-600" />
-                  ) : (
-                    <TrendingDown className="w-8 h-8 text-red-600" />
-                  )}
-                </div>
-              </div>
+            <div style={{ borderTop: '1px solid #f1f5f9', paddingTop: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ fontSize: 11, color: '#64748b' }}>Net cash flow</span>
+              <span style={{ fontSize: 15, fontWeight: 700, color: stats?.netCashFlow >= 0 ? '#047857' : '#be123c', fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
+                {stats?.netCashFlow >= 0 ? '+' : ''}{formatCurrency(stats?.netCashFlow || 0)}
+              </span>
             </div>
           </div>
         </div>
 
-        {/* Profitability Summary */}
-        <div className="bg-white rounded-2xl shadow-lg border border-gray-200 p-6">
-          <div className="flex items-center justify-between mb-6">
-            <h3 className="text-xl font-bold text-gray-800 flex items-center gap-2">
-              <PieChart className="w-6 h-6 text-emerald-600" />
-              Profitability (This Month)
-            </h3>
-            <button 
-              onClick={() => setActivePage && setActivePage('profit-loss')}
-              className="text-emerald-600 hover:text-emerald-700 text-sm font-medium flex items-center gap-1"
-            >
-              View Details
-              <ArrowUpRight className="w-4 h-4" />
-            </button>
-          </div>
-
-          <div className="grid grid-cols-2 gap-4 mb-6">
-            <div className="bg-gradient-to-br from-emerald-50 to-emerald-100 rounded-xl p-4 border border-emerald-200">
-              <p className="text-xs text-emerald-700 font-medium mb-2">Gross Profit</p>
-              <p className="text-3xl font-bold text-emerald-600">{formatCurrency(stats?.grossProfit || 0)}</p>
-              <p className="text-xs text-emerald-600 mt-1">Margin: {(stats?.grossProfitMargin || 0).toFixed(1)}%</p>
+        {/* Profitability */}
+        <div className="ac-card ac-fadein" style={{ padding: '14px 16px' }}>
+          <SectionHead
+            icon={PieChart}
+            title="Profitability (this month)"
+            action="Details"
+            onAction={() => setActivePage?.('profit-loss')}
+          />
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 8 }}>
+            <div style={{ background: C.emerald.light, border: `1px solid ${C.emerald.border}`, borderRadius: 8, padding: '8px 10px' }}>
+              <div style={{ fontSize: 9, fontWeight: 700, color: C.emerald.text, textTransform: 'uppercase', letterSpacing: '.4px', marginBottom: 2 }}>Gross profit</div>
+              <div style={{ fontSize: 15, fontWeight: 700, color: '#047857', fontFamily: "'Plus Jakarta Sans', sans-serif" }}>{formatCurrency(stats?.grossProfit || 0)}</div>
+              <div style={{ fontSize: 10, color: C.emerald.bg, marginTop: 1 }}>Margin: {(stats?.grossProfitMargin || 0).toFixed(1)}%</div>
             </div>
-            <div className={`bg-gradient-to-br ${stats?.netProfit >= 0 ? 'from-green-50 to-green-100 border-green-200' : 'from-red-50 to-red-100 border-red-200'} rounded-xl p-4 border`}>
-              <p className={`text-xs font-medium mb-2 ${stats?.netProfit >= 0 ? 'text-green-700' : 'text-red-700'}`}>Net Profit</p>
-              <p className={`text-3xl font-bold ${stats?.netProfit >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                {formatCurrency(stats?.netProfit || 0)}
-              </p>
-              <p className={`text-xs mt-1 ${stats?.netProfit >= 0 ? 'text-green-600' : 'text-red-600'}`}>Margin: {(stats?.netProfitMargin || 0).toFixed(1)}%</p>
+            <div style={{ background: stats?.netProfit >= 0 ? C.emerald.light : C.rose.light, border: `1px solid ${stats?.netProfit >= 0 ? C.emerald.border : C.rose.border}`, borderRadius: 8, padding: '8px 10px' }}>
+              <div style={{ fontSize: 9, fontWeight: 700, color: stats?.netProfit >= 0 ? C.emerald.text : C.rose.text, textTransform: 'uppercase', letterSpacing: '.4px', marginBottom: 2 }}>Net profit</div>
+              <div style={{ fontSize: 15, fontWeight: 700, color: stats?.netProfit >= 0 ? '#047857' : '#be123c', fontFamily: "'Plus Jakarta Sans', sans-serif" }}>{formatCurrency(stats?.netProfit || 0)}</div>
+              <div style={{ fontSize: 10, color: stats?.netProfit >= 0 ? C.emerald.bg : C.rose.bg, marginTop: 1 }}>Margin: {(stats?.netProfitMargin || 0).toFixed(1)}%</div>
             </div>
           </div>
-
-          {/* Breakdown */}
-          <div className="space-y-3">
-            <div className="flex items-center justify-between p-4 bg-green-50 rounded-xl border border-green-200">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 bg-green-500 rounded-full flex items-center justify-center">
-                  <TrendingUp className="w-5 h-5 text-white" />
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-gray-800">Total Revenue</p>
-                  <p className="text-xs text-gray-600">All income sources</p>
-                </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '5px 8px', background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: 8 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                <TrendingUp size={11} style={{ color: '#059669' }} />
+                <span style={{ fontSize: 11, color: '#065f46' }}>Total revenue</span>
               </div>
-              <span className="text-2xl font-bold text-green-600">
-                {formatCurrency(stats?.totalRevenue || 0)}
-              </span>
+              <span style={{ fontSize: 12, fontWeight: 700, color: '#047857' }}>{formatCurrency(stats?.totalRevenue || 0)}</span>
             </div>
-
-            <div className="flex items-center justify-between p-4 bg-red-50 rounded-xl border border-red-200">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 bg-red-500 rounded-full flex items-center justify-center">
-                  <TrendingDownIcon className="w-5 h-5 text-white" />
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-gray-800">Total Expenses</p>
-                  <p className="text-xs text-gray-600">All costs</p>
-                </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '5px 8px', background: '#fff1f2', border: '1px solid #fecdd3', borderRadius: 8 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                <TrendingDownIcon size={11} style={{ color: '#e11d48' }} />
+                <span style={{ fontSize: 11, color: '#9f1239' }}>Total expenses</span>
               </div>
-              <span className="text-2xl font-bold text-red-600">
-                {formatCurrency(stats?.totalExpenses || 0)}
-              </span>
+              <span style={{ fontSize: 12, fontWeight: 700, color: '#be123c' }}>{formatCurrency(stats?.totalExpenses || 0)}</span>
             </div>
           </div>
         </div>
       </div>
 
       {/* Quick Actions */}
-      <div className="bg-gradient-to-br from-primary-600 to-blue-600 rounded-2xl shadow-xl p-6 text-white">
-        <h2 className="text-2xl font-bold mb-6 flex items-center gap-2">
-          <Activity className="w-7 h-7" />
-          Quick Actions
-        </h2>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          <button 
-            onClick={() => setActivePage && setActivePage('accountant')}
-            className="bg-white bg-opacity-20 hover:bg-opacity-30 backdrop-blur-sm rounded-xl p-4 text-center transition-all hover:scale-105 transform"
-          >
-            <Users className="w-8 h-8 mx-auto mb-2" />
-            <p className="text-sm font-medium">Receivables</p>
-          </button>
-          <button 
-            onClick={() => setActivePage && setActivePage('accounts-payable')}
-            className="bg-white bg-opacity-20 hover:bg-opacity-30 backdrop-blur-sm rounded-xl p-4 text-center transition-all hover:scale-105 transform"
-          >
-            <Briefcase className="w-8 h-8 mx-auto mb-2" />
-            <p className="text-sm font-medium">Payables</p>
-          </button>
-          <button 
-            onClick={() => setActivePage && setActivePage('cash-flow')}
-            className="bg-white bg-opacity-20 hover:bg-opacity-30 backdrop-blur-sm rounded-xl p-4 text-center transition-all hover:scale-105 transform"
-          >
-            <CreditCard className="w-8 h-8 mx-auto mb-2" />
-            <p className="text-sm font-medium">Cash Flow</p>
-          </button>
-          <button 
-            onClick={() => setActivePage && setActivePage('profit-loss')}
-            className="bg-white bg-opacity-20 hover:bg-opacity-30 backdrop-blur-sm rounded-xl p-4 text-center transition-all hover:scale-105 transform"
-          >
-            <FileText className="w-8 h-8 mx-auto mb-2" />
-            <p className="text-sm font-medium">P&L Statement</p>
-          </button>
+      <div className="ac-card ac-fadein" style={{ padding: '14px 16px' }}>
+        <SectionHead icon={Zap} title="Quick actions" />
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6 }}>
+          {[
+            { icon: Users,    label: 'Receivables',   page: 'accountant',       color: C.violet  },
+            { icon: Briefcase,label: 'Payables',       page: 'accounts-payable', color: C.amber   },
+            { icon: CreditCard,label: 'Cash flow',     page: 'cash-flow',        color: C.blue    },
+            { icon: FileText, label: 'P&L statement',  page: 'profit-loss',      color: C.emerald },
+          ].map(({ icon: Icon, label, page, color }) => (
+            <button
+              key={label}
+              onClick={() => setActivePage?.(page)}
+              style={{ background: color.light, border: `1px solid ${color.border}`, borderRadius: 8, padding: '10px 6px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5, cursor: 'pointer', transition: 'all .15s' }}
+              onMouseEnter={e => e.currentTarget.style.transform = 'translateY(-2px)'}
+              onMouseLeave={e => e.currentTarget.style.transform = 'none'}
+            >
+              <div style={{ background: color.bg + '18', borderRadius: 7, padding: 7 }}>
+                <Icon size={14} style={{ color: color.bg }} />
+              </div>
+              <span style={{ fontSize: 10, fontWeight: 600, color: color.text, textAlign: 'center', lineHeight: 1.3 }}>{label}</span>
+            </button>
+          ))}
         </div>
       </div>
 
       {/* Recent Activities */}
-      <div className="bg-white rounded-2xl shadow-lg border border-gray-200 p-6">
-        <div className="flex items-center justify-between mb-6">
-          <h3 className="text-2xl font-bold text-gray-800 flex items-center gap-2">
-            <Clock className="w-6 h-6 text-primary-600" />
-            Recent Financial Activity
-          </h3>
-          <span className="text-sm text-gray-500">Last 24 hours</span>
-        </div>
-
-        {stats?.recentActivities && stats.recentActivities.length > 0 ? (
-          <div className="space-y-3">
-            {stats.recentActivities.map((activity, index) => {
-              let Icon = FileText;
-              let colorClass = 'bg-gray-100 text-gray-600';
-              
-              if (activity.type === 'RECEIVABLE_PAYMENT') {
-                Icon = DollarSign;
-                colorClass = 'bg-green-100 text-green-600';
-              } else if (activity.type === 'PAYABLE_PAYMENT') {
-                Icon = CreditCard;
-                colorClass = 'bg-blue-100 text-blue-600';
-              }
-              
-              const timeAgo = formatTimeAgo(activity.timestamp);
-              
-              return (
-                <div 
-                  key={index} 
-                  className="flex items-start gap-4 p-4 rounded-xl hover:bg-gray-50 transition-colors border border-gray-100"
-                >
-                  <div className={`w-12 h-12 ${colorClass} rounded-full flex items-center justify-center flex-shrink-0`}>
-                    <Icon className="w-6 h-6" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <h4 className="font-semibold text-gray-800 text-sm">{activity.title}</h4>
-                    <p className="text-sm text-gray-600 mt-1">{activity.description}</p>
-                    <div className="flex items-center gap-3 mt-2 text-xs text-gray-500">
-                      <span className="flex items-center gap-1">
-                        <Users className="w-3 h-3" />
-                        {activity.performedBy}
-                      </span>
-                      <span>•</span>
-                      <span>{timeAgo}</span>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+      <div className="ac-card ac-fadein" style={{ padding: '14px 16px' }}>
+        <SectionHead icon={Clock} title="Recent financial activity" />
+        {stats?.recentActivities?.length > 0 ? (
+          stats.recentActivities.map((activity, i) => (
+            <ActivityRow
+              key={i}
+              activity={activity}
+              formatCurrency={formatCurrency}
+              formatTimeAgo={formatTimeAgo}
+              isLast={i === stats.recentActivities.length - 1}
+            />
+          ))
         ) : (
-          <div className="text-center py-12">
-            <Activity className="w-16 h-16 text-gray-300 mx-auto mb-4" />
-            <p className="text-gray-500">No recent financial activities in the last 24 hours</p>
+          <div style={{ textAlign: 'center', padding: '16px 0', fontSize: 11, color: '#94a3b8' }}>
+            No recent financial activities
           </div>
         )}
       </div>
 
-      {/* System Health Indicator */}
-      <div className="bg-white rounded-2xl shadow-lg border border-gray-200 p-6">
-        <h3 className="text-lg font-semibold text-gray-800 mb-4 flex items-center gap-2">
-          <Activity className="w-5 h-5 text-primary-600" />
-          System Status
-        </h3>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="flex items-center gap-3 p-3 bg-green-50 rounded-lg border border-green-200">
-            <div className="w-3 h-3 bg-green-500 rounded-full animate-pulse"></div>
+      {/* System status strip */}
+      <div
+        className="ac-fadein"
+        style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 10, padding: '8px 14px', display: 'flex', alignItems: 'center', gap: 0 }}
+      >
+        {[
+          { label: 'Financial tracking', val: 'Operational' },
+          { label: 'Payment processing', val: 'Active' },
+          { label: 'Data sync', val: 'Up to date' },
+        ].map(({ label, val }) => (
+          <div key={label} style={{ display: 'flex', alignItems: 'center', gap: 7, flex: 1 }}>
+            <span className="ac-pulse" style={{ width: 6, height: 6, borderRadius: '50%', background: '#22c55e', flexShrink: 0, display: 'block' }} />
             <div>
-              <p className="text-sm font-medium text-gray-800">Financial Tracking</p>
-              <p className="text-xs text-green-600">Operational</p>
+              <div style={{ fontSize: 11, fontWeight: 600, color: '#1e293b' }}>{label}</div>
+              <div style={{ fontSize: 10, color: '#22c55e', fontWeight: 600 }}>{val}</div>
             </div>
           </div>
-          <div className="flex items-center gap-3 p-3 bg-green-50 rounded-lg border border-green-200">
-            <div className="w-3 h-3 bg-green-500 rounded-full animate-pulse"></div>
-            <div>
-              <p className="text-sm font-medium text-gray-800">Payment Processing</p>
-              <p className="text-xs text-green-600">Active</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-3 p-3 bg-green-50 rounded-lg border border-green-200">
-            <div className="w-3 h-3 bg-green-500 rounded-full animate-pulse"></div>
-            <div>
-              <p className="text-sm font-medium text-gray-800">Data Sync</p>
-              <p className="text-xs text-green-600">Up to date</p>
-            </div>
-          </div>
-        </div>
+        ))}
       </div>
     </div>
   );

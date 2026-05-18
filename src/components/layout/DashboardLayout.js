@@ -1,16 +1,122 @@
-// DashboardLayout.jsx - Updated Version with Predictive Analytics in Admin Reports Group
+// DashboardLayout.jsx - Updated Version with Logout Confirmation Modal
 
 import React, { useState } from 'react';
 import { 
-  LogOut, Bell, BarChart3, LayoutDashboard, Search, Menu, User, Users,
+  LogOut, Bell, BarChart3, BarChart2, LayoutDashboard, Search, Menu, User, Users,
   FileText, Settings, X, Package, ShoppingCart, DollarSign, MessageSquare, 
   Star, Calendar,
   Wallet, Banknote, Receipt,
-  ChevronDown, ChevronRight, Activity
+  ChevronDown, ChevronRight, Activity,
+  AlertTriangle
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useNotifications } from '../../context/NotificationContext';
 import { USER_ROLES } from '../../utils/constants';
+
+// ─── Logout Confirmation Modal ───────────────────────────────────────────────
+const LogoutConfirmModal = ({ isOpen, onConfirm, onCancel, userName }) => {
+  if (!isOpen) return null;
+
+  return (
+    <>
+      {/* Backdrop */}
+      <div
+        className="fixed inset-0 z-[100] bg-black/60 backdrop-blur-sm"
+        onClick={onCancel}
+        style={{ animation: 'fadeIn 0.15s ease' }}
+      />
+
+      {/* Modal */}
+      <div
+        className="fixed inset-0 z-[101] flex items-center justify-center p-4"
+        style={{ animation: 'fadeIn 0.15s ease' }}
+      >
+        <div
+          className="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden"
+          style={{ animation: 'slideUp 0.2s cubic-bezier(0.34, 1.56, 0.64, 1)' }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          {/* Top accent bar */}
+          <div className="h-1.5 w-full bg-gradient-to-r from-primary-600 via-primary-500 to-red-500" />
+
+          {/* Content */}
+          <div className="px-7 pt-6 pb-7">
+            {/* Icon */}
+            <div className="flex justify-center mb-5">
+              <div className="w-16 h-16 rounded-full bg-red-50 flex items-center justify-center ring-8 ring-red-50/50">
+                <LogOut className="w-7 h-7 text-red-500" strokeWidth={2} />
+              </div>
+            </div>
+
+            {/* Text */}
+            <div className="text-center mb-7">
+              <h3 className="text-lg font-semibold text-gray-900 mb-1.5">
+                Sign out of your account?
+              </h3>
+              <p className="text-sm text-gray-500 leading-relaxed">
+                {userName
+                  ? `You're signing out as `
+                  : 'You will be returned to the login screen.'}
+                {userName && (
+                  <span className="font-medium text-gray-700">{userName}</span>
+                )}
+                {userName && '. You will need to log in again to access the dashboard.'}
+              </p>
+            </div>
+
+            {/* Buttons */}
+            <div className="flex gap-3">
+              <button
+                onClick={onCancel}
+                className="flex-1 px-4 py-2.5 rounded-xl border border-gray-200 text-sm font-medium text-gray-700 hover:bg-gray-50 hover:border-gray-300 transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-gray-200"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={onConfirm}
+                className="flex-1 px-4 py-2.5 rounded-xl bg-gradient-to-r from-red-500 to-red-600 text-sm font-semibold text-white hover:from-red-600 hover:to-red-700 transition-all duration-150 shadow-md hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-red-400 focus:ring-offset-1 flex items-center justify-center gap-2"
+              >
+                <LogOut className="w-4 h-4" />
+                Sign Out
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Keyframe styles */}
+      <style>{`
+        @keyframes fadeIn {
+          from { opacity: 0; }
+          to   { opacity: 1; }
+        }
+        @keyframes slideUp {
+          from { opacity: 0; transform: translateY(20px) scale(0.96); }
+          to   { opacity: 1; transform: translateY(0)    scale(1);    }
+        }
+      `}</style>
+    </>
+  );
+};
+// ─────────────────────────────────────────────────────────────────────────────
+
+// ─── Clickable Logo ───────────────────────────────────────────────────────────
+const LogoLink = () => (
+  <a
+    href="http://localhost:5173/"
+    target="_blank"
+    rel="noopener noreferrer"
+    className="bg-white rounded-full px-6 py-2 shadow-lg w-full max-w-[180px] block hover:opacity-90 transition-opacity"
+    title="Go to website"
+  >
+    <img
+      src="/logo.png"
+      alt="Madras Material"
+      className="h-8 w-full object-contain"
+    />
+  </a>
+);
+// ─────────────────────────────────────────────────────────────────────────────
 
 const DashboardLayout = ({ children, activePage, setActivePage }) => {
   const { user, logout } = useAuth();
@@ -19,15 +125,21 @@ const DashboardLayout = ({ children, activePage, setActivePage }) => {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [expandedGroups, setExpandedGroups] = useState({});
+  const [showLogoutModal, setShowLogoutModal] = useState(false);
 
   const isStockManager = user?.role === 'ROLE_STOCK_MGT' || user?.role === 'ROLE_ADMIN';
   const isClient = user?.role === USER_ROLES.CLIENT;
+
+  // ── Logout helpers ──────────────────────────────────────────────────────────
+  const handleLogoutClick = () => setShowLogoutModal(true);
+  const handleLogoutConfirm = () => { setShowLogoutModal(false); logout(); };
+  const handleLogoutCancel = () => setShowLogoutModal(false);
+  // ───────────────────────────────────────────────────────────────────────────
 
   const menuItems = {
     [USER_ROLES.ADMIN]: [
       { icon: <LayoutDashboard className="w-5 h-5" />, label: 'Dashboard', id: 'dashboard' },
       
-      // Inventory Management Group
       {
         icon: <Package className="w-5 h-5" />,
         label: 'Inventory Mgt',
@@ -52,7 +164,6 @@ const DashboardLayout = ({ children, activePage, setActivePage }) => {
         ]
       },
       
-      // Employee Management Group
       {
         icon: <Users className="w-5 h-5" />,
         label: 'Employee Mgt',
@@ -64,7 +175,6 @@ const DashboardLayout = ({ children, activePage, setActivePage }) => {
         ]
       },
       
-      // Financial Management Group
       {
         icon: <DollarSign className="w-5 h-5" />,
         label: 'Financial Mgt',
@@ -77,19 +187,8 @@ const DashboardLayout = ({ children, activePage, setActivePage }) => {
           { icon: <BarChart3 className="w-5 h-5" />, label: 'Financial Statement', id: 'financial-statements' },
         ]
       },
-      
-      // ✅ NEW: Admin Reports Group with Predictive Analytics
-      {
-        icon: <BarChart3 className="w-5 h-5" />,
-        label: 'Admin Reports',
-        id: 'reports-group',
-        isGroup: true,
-        children: [
-          { icon: <FileText className="w-5 h-5" />, label: 'Admin Report', id: 'admin-report' },
-          { icon: <Activity className="w-5 h-5" />, label: 'Predictive Analytics', id: 'predictive-analytics' },
-        ]
-      },
-      
+
+      { icon: <BarChart2 className="w-5 h-5" />, label: 'Admin Report', id: 'admin-report' },
       { icon: <User className="w-5 h-5" />, label: 'Users', id: 'users' },
     ],
     
@@ -147,6 +246,13 @@ const DashboardLayout = ({ children, activePage, setActivePage }) => {
     return user?.email || 'User';
   };
 
+  const getFullName = () => {
+    if (user?.firstName && user?.lastName) {
+      return `${user.firstName} ${user.lastName}`;
+    }
+    return user?.email || null;
+  };
+
   const getInitials = () => {
     if (user?.firstName && user?.lastName) {
       return `${user.firstName.charAt(0)}${user.lastName.charAt(0)}`.toUpperCase();
@@ -181,9 +287,7 @@ const DashboardLayout = ({ children, activePage, setActivePage }) => {
     }));
   };
 
-  const isGroupExpanded = (groupId) => {
-    return expandedGroups[groupId] || false;
-  };
+  const isGroupExpanded = (groupId) => expandedGroups[groupId] || false;
 
   const getTotalBadgeForGroup = (children) => {
     if (!children) return 0;
@@ -196,14 +300,12 @@ const DashboardLayout = ({ children, activePage, setActivePage }) => {
   const totalNotifications = getTotalNotifications();
 
   const renderMenuItem = (item, index, isMobile = false) => {
-    // If it's a group
     if (item.isGroup) {
       const groupBadge = getTotalBadgeForGroup(item.children);
       const isExpanded = isGroupExpanded(item.id);
       
       return (
         <div key={index}>
-          {/* Group Header */}
           <button
             onClick={() => toggleGroup(item.id)}
             className="w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-all text-left hover:bg-primary-800 text-gray-300"
@@ -235,7 +337,6 @@ const DashboardLayout = ({ children, activePage, setActivePage }) => {
             )}
           </button>
           
-          {/* Group Children */}
           {(sidebarOpen || isMobile) && isExpanded && (
             <div className="ml-4 mt-1 space-y-1 border-l-2 border-primary-700 pl-2">
               {item.children.map((child, childIndex) => {
@@ -250,9 +351,7 @@ const DashboardLayout = ({ children, activePage, setActivePage }) => {
                         : 'hover:bg-primary-800 text-gray-300'
                     }`}
                   >
-                    <div className="relative flex-shrink-0">
-                      {child.icon}
-                    </div>
+                    <div className="relative flex-shrink-0">{child.icon}</div>
                     <div className="flex items-center justify-between flex-1 min-w-0">
                       <span className="truncate">{child.label}</span>
                       {badgeCount > 0 && (
@@ -270,7 +369,6 @@ const DashboardLayout = ({ children, activePage, setActivePage }) => {
       );
     }
     
-    // Regular menu item (not a group)
     const badgeCount = item.badge ? getPageNotifications(item.badge) : 0;
     
     return (
@@ -307,6 +405,14 @@ const DashboardLayout = ({ children, activePage, setActivePage }) => {
 
   return (
     <div className="flex h-screen bg-primary-50 overflow-hidden">
+      {/* ── Logout Confirmation Modal ── */}
+      <LogoutConfirmModal
+        isOpen={showLogoutModal}
+        onConfirm={handleLogoutConfirm}
+        onCancel={handleLogoutCancel}
+        userName={getFullName()}
+      />
+
       {/* Desktop Sidebar */}
       <div
         className={`${
@@ -317,13 +423,8 @@ const DashboardLayout = ({ children, activePage, setActivePage }) => {
           {sidebarOpen ? (
             <div className="flex items-center justify-between gap-2">
               <div className="flex-1 flex justify-center">
-                <div className="bg-white rounded-full px-6 py-2 shadow-lg w-full max-w-[180px]">
-                  <img 
-                    src="/logo.png" 
-                    alt="Madras Material" 
-                    className="h-8 w-full object-contain"
-                  />
-                </div>
+                {/* ── Clickable logo (desktop, expanded) ── */}
+                <LogoLink />
               </div>
               <button
                 onClick={() => setSidebarOpen(!sidebarOpen)}
@@ -350,7 +451,7 @@ const DashboardLayout = ({ children, activePage, setActivePage }) => {
 
         <div className="p-1 border-t border-primary-800">
           <button
-            onClick={logout}
+            onClick={handleLogoutClick}
             className="w-full flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-red-600 transition-colors"
           >
             <LogOut className="w-5 h-5 flex-shrink-0" />
@@ -376,13 +477,8 @@ const DashboardLayout = ({ children, activePage, setActivePage }) => {
         <div className="p-4 border-b border-primary-800 flex-shrink-0">
           <div className="flex items-center justify-between gap-2">
             <div className="flex-1 flex justify-center">
-              <div className="bg-white rounded-full px-6 py-2 shadow-lg w-full max-w-[180px]">
-                <img 
-                  src="/logo.png" 
-                  alt="Madras Material" 
-                  className="h-8 w-full object-contain"
-                />
-              </div>
+              {/* ── Clickable logo (mobile) ── */}
+              <LogoLink />
             </div>
             <button
               onClick={() => setMobileMenuOpen(false)}
@@ -399,7 +495,7 @@ const DashboardLayout = ({ children, activePage, setActivePage }) => {
 
         <div className="p-4 border-t border-primary-800 flex-shrink-0">
           <button
-            onClick={logout}
+            onClick={handleLogoutClick}
             className="w-full flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-red-600 transition-colors"
           >
             <LogOut className="w-5 h-5" />

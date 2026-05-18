@@ -1,533 +1,487 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  Package, TrendingUp, TrendingDown, AlertTriangle, CheckCircle, 
-  Clock, FileText, Users, Truck, BarChart3, Activity, 
-  ArrowUpRight, ArrowDownRight, Loader, RefreshCw
+import {
+  Package, TrendingUp, AlertTriangle, CheckCircle,
+  Clock, FileText, Users, Truck, BarChart3, Activity,
+  ArrowUpRight, Loader, RefreshCw, ChevronRight, Zap
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import inventoryApiService from '../../services/inventoryApiService';
 
+/* ── style block ── */
+const DASH_STYLE = `
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap');
+
+  .sm-dash { font-family: 'Inter', sans-serif; }
+
+  .sm-card {
+    background: #fff;
+    border: 1px solid #dde3ec;
+    border-radius: 12px;
+    transition: box-shadow .18s, transform .18s;
+  }
+  .sm-card:hover { box-shadow: 0 4px 16px rgba(0,0,0,.08); transform: translateY(-1px); }
+
+  .sm-stat {
+    border-radius: 10px;
+    padding: 12px 14px;
+    display: flex; flex-direction: column; gap: 6px;
+    cursor: pointer;
+    transition: box-shadow .18s, transform .18s;
+  }
+  .sm-stat:hover { box-shadow: 0 6px 20px rgba(0,0,0,.11); transform: translateY(-2px); }
+
+  .sm-bar { height: 5px; border-radius: 999px; background: #e2e8f0; overflow: hidden; }
+  .sm-fill { height: 100%; border-radius: 999px; transition: width .6s cubic-bezier(.4,0,.2,1); }
+
+  @keyframes sm-pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+  .sm-pulse { animation: sm-pulse 2s infinite; }
+
+  @keyframes sm-fadein { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:none} }
+  .sm-fadein { animation: sm-fadein .3s ease both; }
+  .sm-d1{animation-delay:.05s} .sm-d2{animation-delay:.10s}
+  .sm-d3{animation-delay:.15s} .sm-d4{animation-delay:.20s}
+`;
+
+/* ── palette ── */
+const C = {
+  blue:   { bg: '#2563eb', light: '#eff6ff', border: '#bfdbfe', text: '#1d4ed8' },
+  violet: { bg: '#7c3aed', light: '#f5f3ff', border: '#ddd6fe', text: '#6d28d9' },
+  green:  { bg: '#059669', light: '#ecfdf5', border: '#a7f3d0', text: '#047857' },
+  amber:  { bg: '#d97706', light: '#fffbeb', border: '#fde68a', text: '#b45309' },
+  orange: { bg: '#ea580c', light: '#fff7ed', border: '#fed7aa', text: '#c2410c' },
+  red:    { bg: '#e11d48', light: '#fff1f2', border: '#fecdd3', text: '#be123c' },
+  indigo: { bg: '#4338ca', light: '#eef2ff', border: '#c7d2fe', text: '#3730a3' },
+  teal:   { bg: '#0d9488', light: '#f0fdfa', border: '#99f6e4', text: '#0f766e' },
+  slate:  { bg: '#475569', light: '#f8fafc', border: '#e2e8f0', text: '#334155' },
+  yellow: { bg: '#ca8a04', light: '#fefce8', border: '#fef08a', text: '#a16207' },
+};
+
+/* ── stat card ── */
+const StatCard = ({ icon: Icon, label, value, sub, color = C.slate, onClick, alert: hasAlert, delay = '' }) => (
+  <div
+    className={`sm-stat sm-fadein ${delay}`}
+    style={{ background: color.light, border: `1px solid ${color.border}` }}
+    onClick={onClick}
+  >
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+      <div style={{ background: color.bg + '18', borderRadius: 7, padding: 6, display: 'inline-flex' }}>
+        <Icon size={14} style={{ color: color.bg }} />
+      </div>
+      {hasAlert && (
+        <span className="sm-pulse" style={{ width: 6, height: 6, borderRadius: '50%', background: '#ef4444', display: 'block' }} />
+      )}
+    </div>
+    <div>
+      <div style={{ fontSize: 20, fontWeight: 800, color: color.text, lineHeight: 1.1, fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
+        {value}
+      </div>
+      <div style={{ fontSize: 10, fontWeight: 600, color: color.text, opacity: .75, textTransform: 'uppercase', letterSpacing: '.5px' }}>
+        {label}
+      </div>
+      {sub && <div style={{ fontSize: 10, color: '#94a3b8', marginTop: 2 }}>{sub}</div>}
+    </div>
+  </div>
+);
+
+/* ── section header ── */
+const SectionHead = ({ icon: Icon, title, action, onAction }) => (
+  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+      <Icon size={13} style={{ color: '#64748b' }} />
+      <span style={{ fontSize: 12, fontWeight: 700, color: '#1e293b', letterSpacing: '.2px' }}>{title}</span>
+    </div>
+    {action && (
+      <button
+        onClick={onAction}
+        style={{ fontSize: 11, fontWeight: 600, color: '#6366f1', background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 2 }}
+      >
+        {action} <ChevronRight size={11} />
+      </button>
+    )}
+  </div>
+);
+
+/* ── alert banner ── */
+const AlertBanner = ({ icon: Icon, title, body, actions, color }) => (
+  <div
+    className="sm-fadein"
+    style={{ background: `linear-gradient(135deg, ${color.bg}, ${color.bg}dd)`, borderRadius: 10, padding: '10px 14px', display: 'flex', alignItems: 'flex-start', gap: 10, color: '#fff' }}
+  >
+    <div style={{ background: 'rgba(255,255,255,.18)', borderRadius: 7, padding: 6, flexShrink: 0 }}>
+      <Icon size={15} color="#fff" />
+    </div>
+    <div style={{ flex: 1, minWidth: 0 }}>
+      <div style={{ fontWeight: 700, fontSize: 12, marginBottom: 2 }}>{title}</div>
+      <div style={{ fontSize: 11, opacity: .88, lineHeight: 1.5 }}>{body}</div>
+    </div>
+    <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+      {actions.map((a, i) => (
+        <button
+          key={i}
+          onClick={a.onClick}
+          style={{ background: 'rgba(255,255,255,.2)', border: '1px solid rgba(255,255,255,.3)', borderRadius: 7, padding: '4px 9px', fontSize: 10, fontWeight: 700, color: '#fff', cursor: 'pointer', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: 3 }}
+        >
+          {a.label} <ArrowUpRight size={10} />
+        </button>
+      ))}
+    </div>
+  </div>
+);
+
+/* ── coil status bar row ── */
+const CoilBar = ({ label, count, percent, color, isLast }) => (
+  <div style={{ paddingBottom: isLast ? 0 : 10, marginBottom: isLast ? 0 : 10, borderBottom: isLast ? 'none' : '1px solid #f1f5f9' }}>
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+        <span style={{ width: 7, height: 7, borderRadius: '50%', background: color.bg, display: 'block' }} />
+        <span style={{ fontSize: 11, color: '#475569' }}>{label}</span>
+      </div>
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 5 }}>
+        <span style={{ fontSize: 14, fontWeight: 800, color: color.text, fontFamily: "'Plus Jakarta Sans', sans-serif" }}>{count}</span>
+        <span style={{ fontSize: 10, color: '#94a3b8' }}>{percent}%</span>
+      </div>
+    </div>
+    <div className="sm-bar"><div className="sm-fill" style={{ width: `${percent}%`, background: color.bg }} /></div>
+  </div>
+);
+
+/* ── activity row ── */
+const ActivityRow = ({ activity, formatTimeAgo, isLast }) => {
+  const map = {
+    STOCK_ENTRY:         { Icon: Truck,        color: C.blue   },
+    PRODUCTION_APPROVED: { Icon: CheckCircle,  color: C.green  },
+    PRODUCTION_PENDING:  { Icon: Clock,        color: C.orange },
+  };
+  const { Icon, color } = map[activity.type] || { Icon: FileText, color: C.slate };
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderBottom: isLast ? 'none' : '1px solid #f1f5f9' }}>
+      <div style={{ width: 28, height: 28, borderRadius: '50%', background: color.light, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+        <Icon size={13} style={{ color: color.bg }} />
+      </div>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ fontSize: 11, fontWeight: 600, color: '#1e293b' }}>{activity.title}</div>
+        <div style={{ fontSize: 10, color: '#94a3b8', marginTop: 1 }}>{activity.description}</div>
+      </div>
+      <div style={{ textAlign: 'right', flexShrink: 0 }}>
+        <div style={{ fontSize: 10, color: '#94a3b8' }}>{formatTimeAgo(activity.timestamp)}</div>
+        <div style={{ fontSize: 10, color: '#64748b', marginTop: 1 }}>{activity.performedBy}</div>
+      </div>
+    </div>
+  );
+};
+
+/* ══════════════════════════════════
+   MAIN COMPONENT
+══════════════════════════════════ */
 const StockManagerDashboard = ({ setActivePage }) => {
-  const { user } = useAuth();
-  const { token } = useAuth();
+  const { user, token } = useAuth();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [stats, setStats] = useState(null);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    fetchDashboardData();
-  }, []);
+  useEffect(() => { fetchDashboardData(); }, []);
 
   const fetchDashboardData = async (isRefresh = false) => {
-    if (isRefresh) {
-      setRefreshing(true);
-    } else {
-      setLoading(true);
-    }
-    
+    isRefresh ? setRefreshing(true) : setLoading(true);
     setError('');
-    
     try {
       const data = await inventoryApiService.getInventoryStatistics(token);
       setStats(data);
     } catch (err) {
       setError('Failed to load dashboard data: ' + err.message);
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
+    } finally { setLoading(false); setRefreshing(false); }
   };
 
-  const handleRefresh = () => {
-    fetchDashboardData(true);
-  };
-
-  // Helper function to format time ago
   const formatTimeAgo = (timestamp) => {
-    if (!timestamp) return 'Unknown time';
-    
-    const now = new Date();
-    const activityTime = new Date(timestamp);
-    const diffInSeconds = Math.floor((now - activityTime) / 1000);
-    
-    if (diffInSeconds < 60) return 'Just now';
-    if (diffInSeconds < 3600) return `${Math.floor(diffInSeconds / 60)}m ago`;
-    if (diffInSeconds < 86400) return `${Math.floor(diffInSeconds / 3600)}h ago`;
-    if (diffInSeconds < 172800) return 'Yesterday';
-    return `${Math.floor(diffInSeconds / 86400)}d ago`;
+    if (!timestamp) return 'Unknown';
+    const diff = Math.floor((new Date() - new Date(timestamp)) / 1000);
+    if (diff < 60) return 'Just now';
+    if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
+    if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
+    if (diff < 172800) return 'Yesterday';
+    return `${Math.floor(diff / 86400)}d ago`;
   };
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-screen">
-        <div className="text-center">
-          <Loader className="w-16 h-16 text-primary-600 animate-spin mx-auto" />
-          <p className="mt-4 text-gray-600 text-lg">Loading dashboard...</p>
-        </div>
-      </div>
-    );
-  }
+  if (loading) return (
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '16rem' }}>
+      <Loader className="animate-spin" size={28} style={{ color: '#4338ca' }} />
+    </div>
+  );
 
-  if (error) {
-    return (
-      <div className="p-6">
-        <div className="bg-red-50 border border-red-200 text-red-700 rounded-xl p-6 text-center">
-          <AlertTriangle className="w-12 h-12 text-red-600 mx-auto mb-3" />
-          <p className="text-lg font-semibold mb-2">Error Loading Dashboard</p>
-          <p>{error}</p>
-          <button 
-            onClick={() => fetchDashboardData()}
-            className="mt-4 px-6 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
-          >
-            Try Again
-          </button>
-        </div>
-      </div>
-    );
-  }
+  if (error) return (
+    <div className="sm-card" style={{ padding: 24, textAlign: 'center' }}>
+      <AlertTriangle size={28} style={{ color: '#e11d48', margin: '0 auto 8px' }} />
+      <p style={{ fontSize: 12, color: '#64748b', marginBottom: 12 }}>{error}</p>
+      <button onClick={() => fetchDashboardData()} style={{ padding: '6px 16px', background: '#4338ca', color: '#fff', border: 'none', borderRadius: 8, fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
+        Try Again
+      </button>
+    </div>
+  );
 
-  // Calculate percentages and trends
-  const totalCoils = stats?.totalCoils || 0;
+  const totalCoils       = stats?.totalCoils || 0;
   const availablePercent = totalCoils > 0 ? ((stats?.availableCoils || 0) / totalCoils * 100).toFixed(1) : 0;
-  const inUsePercent = totalCoils > 0 ? ((stats?.inUseCoils || 0) / totalCoils * 100).toFixed(1) : 0;
-  const depletedPercent = totalCoils > 0 ? ((stats?.depletedCoils || 0) / totalCoils * 100).toFixed(1) : 0;
+  const inUsePercent     = totalCoils > 0 ? ((stats?.inUseCoils    || 0) / totalCoils * 100).toFixed(1) : 0;
+  const depletedPercent  = totalCoils > 0 ? ((stats?.depletedCoils  || 0) / totalCoils * 100).toFixed(1) : 0;
+  const approvedRecords  = (stats?.totalProductionRecords || 0) - (stats?.pendingApprovals || 0);
 
   return (
-    <div className="space-y-6">
-      {/* Header with Refresh */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+    <div className="sm-dash" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <style>{DASH_STYLE}</style>
+
+      {/* Header */}
+      <div className="sm-fadein" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <div>
-          <h1 className="text-3xl font-bold text-gray-800">
-            Welcome back, {user?.firstName || 'Stock Manager'}! 👋
-          </h1>
-          <p className="text-gray-600 mt-1">Here's what's happening with your inventory today</p>
+          <div style={{ fontSize: 18, fontWeight: 800, color: '#0f172a', lineHeight: 1.2 }}>Inventory Dashboard</div>
+          <div style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>
+            Welcome back, <strong style={{ color: '#1e293b' }}>{user?.firstName || 'Stock Manager'}</strong> · {new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
+          </div>
         </div>
         <button
-          onClick={handleRefresh}
+          onClick={() => fetchDashboardData(true)}
           disabled={refreshing}
-          className="flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors disabled:opacity-50"
+          className="sm-card"
+          style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '5px 10px', fontSize: 11, fontWeight: 600, color: '#475569', cursor: 'pointer', background: '#fff', opacity: refreshing ? .6 : 1 }}
         >
-          <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
-          {refreshing ? 'Refreshing...' : 'Refresh'}
+          <RefreshCw size={12} className={refreshing ? 'animate-spin' : ''} />
+          {refreshing ? 'Refreshing…' : 'Refresh'}
         </button>
       </div>
 
-      {/* Alert Banner - Pending Approvals */}
+      {/* Alert banner */}
       {stats?.pendingApprovals > 0 && (
-        <div className="bg-gradient-to-r from-orange-500 to-red-500 rounded-2xl shadow-lg p-6 text-white">
-          <div className="flex items-start gap-4">
-            <div className="w-14 h-14 bg-white bg-opacity-20 rounded-full flex items-center justify-center flex-shrink-0">
-              <Clock className="w-8 h-8" />
-            </div>
-            <div className="flex-1">
-              <h3 className="text-2xl font-bold mb-2">
-                Action Required!
-              </h3>
-              <p className="text-orange-50 mb-4 text-lg">
-                You have <strong className="text-white">{stats.pendingApprovals}</strong> production record{stats.pendingApprovals !== 1 ? 's' : ''} waiting for your approval.
-                Please review and verify the finished goods inventory.
-              </p>
-              <button
-                onClick={() => setActivePage && setActivePage('inventory')}
-                className="px-6 py-3 bg-white text-orange-600 rounded-lg hover:bg-orange-50 transition-colors font-semibold flex items-center gap-2"
-              >
-                Review Pending Approvals
-                <ArrowUpRight className="w-5 h-5" />
-              </button>
-            </div>
-          </div>
-        </div>
+        <AlertBanner
+          icon={Clock}
+          title={`Action required — ${stats.pendingApprovals} production record${stats.pendingApprovals !== 1 ? 's' : ''} waiting for approval`}
+          body="Please review and verify the finished goods inventory."
+          color={C.orange}
+          actions={[{ label: 'Review Approvals', onClick: () => setActivePage?.('inventory') }]}
+        />
       )}
 
-      {/* Key Metrics Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-        {/* Total Raw Materials */}
-        <div className="bg-gradient-to-br from-blue-500 to-blue-600 rounded-2xl shadow-lg p-6 text-white transform hover:scale-105 transition-transform cursor-pointer"
-             onClick={() => setActivePage && setActivePage('inventory')}>
-          <div className="flex items-center justify-between mb-4">
-            <div className="w-14 h-14 bg-white bg-opacity-20 rounded-xl flex items-center justify-center">
-              <Package className="w-8 h-8" />
-            </div>
-            <TrendingUp className="w-6 h-6 text-blue-200" />
-          </div>
-          <p className="text-blue-100 text-sm font-medium mb-1">Total Coils</p>
-          <h3 className="text-4xl font-bold mb-2">{stats?.totalCoils || 0}</h3>
-          <div className="flex items-center gap-2 text-sm text-blue-100">
-            <span className="w-2 h-2 bg-green-400 rounded-full animate-pulse"></span>
-            {stats?.availableCoils || 0} available
-          </div>
-        </div>
-
-        {/* Stock Entries */}
-        <div className="bg-gradient-to-br from-purple-500 to-purple-600 rounded-2xl shadow-lg p-6 text-white transform hover:scale-105 transition-transform cursor-pointer"
-             onClick={() => setActivePage && setActivePage('inventory')}>
-          <div className="flex items-center justify-between mb-4">
-            <div className="w-14 h-14 bg-white bg-opacity-20 rounded-xl flex items-center justify-center">
-              <Truck className="w-8 h-8" />
-            </div>
-            <FileText className="w-6 h-6 text-purple-200" />
-          </div>
-          <p className="text-purple-100 text-sm font-medium mb-1">Stock Entries</p>
-          <h3 className="text-4xl font-bold mb-2">{stats?.totalStockEntries || 0}</h3>
-          <p className="text-sm text-purple-100">
-            Total deliveries recorded
-          </p>
-        </div>
-
-        {/* Finished Products */}
-        <div className="bg-gradient-to-br from-emerald-500 to-emerald-600 rounded-2xl shadow-lg p-6 text-white transform hover:scale-105 transition-transform cursor-pointer"
-             onClick={() => setActivePage && setActivePage('inventory')}>
-          <div className="flex items-center justify-between mb-4">
-            <div className="w-14 h-14 bg-white bg-opacity-20 rounded-xl flex items-center justify-center">
-              <CheckCircle className="w-8 h-8" />
-            </div>
-            <TrendingUp className="w-6 h-6 text-emerald-200" />
-          </div>
-          <p className="text-emerald-100 text-sm font-medium mb-1">Finished Sheets</p>
-          <h3 className="text-4xl font-bold mb-2">{stats?.totalFinishedProducts || 0}</h3>
-          <p className="text-sm text-emerald-100">
-            {stats?.totalProductionRecords || 0} production records
-          </p>
-        </div>
-
-        {/* Pending Approvals */}
-        <div className={`bg-gradient-to-br ${stats?.pendingApprovals > 0 ? 'from-orange-500 to-red-500' : 'from-gray-400 to-gray-500'} rounded-2xl shadow-lg p-6 text-white transform hover:scale-105 transition-transform cursor-pointer`}
-             onClick={() => setActivePage && setActivePage('inventory')}>
-          <div className="flex items-center justify-between mb-4">
-            <div className="w-14 h-14 bg-white bg-opacity-20 rounded-xl flex items-center justify-center">
-              <Clock className="w-8 h-8" />
-            </div>
-            {stats?.pendingApprovals > 0 ? (
-              <AlertTriangle className="w-6 h-6 text-orange-200 animate-pulse" />
-            ) : (
-              <CheckCircle className="w-6 h-6 text-gray-200" />
-            )}
-          </div>
-          <p className="text-white text-opacity-90 text-sm font-medium mb-1">Pending Approvals</p>
-          <h3 className="text-4xl font-bold mb-2">{stats?.pendingApprovals || 0}</h3>
-          <p className="text-sm text-white text-opacity-80">
-            {stats?.pendingApprovals > 0 ? 'Needs your attention!' : 'All caught up! 🎉'}
-          </p>
-        </div>
+      {/* 4 KPI stat cards */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 8 }}>
+        <StatCard
+          icon={Package}
+          label="Total coils"
+          value={stats?.totalCoils || 0}
+          sub={`${stats?.availableCoils || 0} available`}
+          color={C.blue}
+          onClick={() => setActivePage?.('inventory')}
+          delay="sm-d1"
+        />
+        <StatCard
+          icon={Truck}
+          label="Stock entries"
+          value={stats?.totalStockEntries || 0}
+          sub="Total deliveries recorded"
+          color={C.violet}
+          onClick={() => setActivePage?.('inventory')}
+          delay="sm-d2"
+        />
+        <StatCard
+          icon={CheckCircle}
+          label="Finished sheets"
+          value={stats?.totalFinishedProducts || 0}
+          sub={`${stats?.totalProductionRecords || 0} production records`}
+          color={C.green}
+          onClick={() => setActivePage?.('inventory')}
+          delay="sm-d3"
+        />
+        <StatCard
+          icon={Clock}
+          label="Pending approvals"
+          value={stats?.pendingApprovals || 0}
+          sub={stats?.pendingApprovals > 0 ? 'Needs your attention' : 'All caught up'}
+          color={stats?.pendingApprovals > 0 ? C.orange : C.slate}
+          onClick={() => setActivePage?.('inventory')}
+          alert={stats?.pendingApprovals > 0}
+          delay="sm-d4"
+        />
       </div>
 
-      {/* Secondary Metrics - Suppliers */}
-      <div className="bg-gradient-to-br from-indigo-500 to-indigo-600 rounded-2xl shadow-lg p-6 text-white">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <div className="w-16 h-16 bg-white bg-opacity-20 rounded-xl flex items-center justify-center">
-              <Users className="w-10 h-10" />
-            </div>
-            <div>
-              <p className="text-indigo-100 text-sm font-medium mb-1">Total Suppliers</p>
-              <h3 className="text-5xl font-bold">{stats?.totalSuppliers || 0}</h3>
-            </div>
+      {/* Suppliers strip */}
+      <div
+        className="sm-stat sm-fadein"
+        style={{ background: C.indigo.light, border: `1px solid ${C.indigo.border}`, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}
+        onClick={() => setActivePage?.('suppliers')}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div style={{ background: C.indigo.bg + '18', borderRadius: 7, padding: 6, display: 'inline-flex' }}>
+            <Users size={14} style={{ color: C.indigo.bg }} />
           </div>
-          <button
-            onClick={() => setActivePage && setActivePage('suppliers')}
-            className="px-6 py-3 bg-white bg-opacity-20 hover:bg-opacity-30 backdrop-blur-sm rounded-xl transition-all flex items-center gap-2"
-          >
-            <span className="font-medium">Manage Suppliers</span>
-            <ArrowUpRight className="w-5 h-5" />
-          </button>
+          <div>
+            <div style={{ fontSize: 20, fontWeight: 800, color: C.indigo.text, fontFamily: "'Plus Jakarta Sans', sans-serif", lineHeight: 1.1 }}>{stats?.totalSuppliers || 0}</div>
+            <div style={{ fontSize: 10, fontWeight: 600, color: C.indigo.text, opacity: .75, textTransform: 'uppercase', letterSpacing: '.5px' }}>Total suppliers</div>
+          </div>
         </div>
+        <button
+          onClick={e => { e.stopPropagation(); setActivePage?.('suppliers'); }}
+          style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 600, color: C.indigo.text, background: C.indigo.bg + '18', border: `1px solid ${C.indigo.border}`, borderRadius: 7, padding: '5px 10px', cursor: 'pointer' }}
+        >
+          Manage suppliers <ArrowUpRight size={11} />
+        </button>
       </div>
 
-      {/* Inventory Health Overview */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      {/* Raw Materials Status + Production Overview */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 10 }}>
+
         {/* Raw Materials Status */}
-        <div className="bg-white rounded-2xl shadow-lg border border-gray-200 p-6">
-          <div className="flex items-center justify-between mb-6">
-            <h3 className="text-xl font-bold text-gray-800 flex items-center gap-2">
-              <Activity className="w-6 h-6 text-primary-600" />
-              Raw Materials Status
-            </h3>
-            <button 
-              onClick={() => setActivePage && setActivePage('inventory')}
-              className="text-primary-600 hover:text-primary-700 text-sm font-medium flex items-center gap-1"
-            >
-              View Details
-              <ArrowUpRight className="w-4 h-4" />
-            </button>
-          </div>
+        <div className="sm-card sm-fadein" style={{ padding: '14px 16px' }}>
+          <SectionHead
+            icon={Activity}
+            title="Raw materials status"
+            action="View details"
+            onAction={() => setActivePage?.('inventory')}
+          />
+          <CoilBar label="Available coils" count={stats?.availableCoils || 0} percent={availablePercent} color={C.green}  />
+          <CoilBar label="In use"          count={stats?.inUseCoils    || 0} percent={inUsePercent}     color={C.yellow} />
+          <CoilBar label="Depleted"        count={stats?.depletedCoils  || 0} percent={depletedPercent}  color={C.red}    isLast />
 
-          <div className="space-y-4">
-            {/* Available */}
+          {/* Material length */}
+          <div style={{ marginTop: 10, borderTop: '1px solid #f1f5f9', paddingTop: 10, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <div>
-              <div className="flex items-center justify-between mb-2">
-                <div className="flex items-center gap-2">
-                  <div className="w-3 h-3 bg-green-500 rounded-full"></div>
-                  <span className="text-gray-700 font-medium">Available Coils</span>
-                </div>
-                <span className="text-2xl font-bold text-green-600">{stats?.availableCoils || 0}</span>
-              </div>
-              <div className="w-full bg-gray-200 rounded-full h-3 overflow-hidden">
-                <div 
-                  className="bg-gradient-to-r from-green-500 to-green-600 h-3 rounded-full transition-all duration-500"
-                  style={{ width: `${availablePercent}%` }}
-                ></div>
-              </div>
-              <p className="text-xs text-gray-500 mt-1">{availablePercent}% of total inventory</p>
-            </div>
-
-            {/* In Use */}
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <div className="flex items-center gap-2">
-                  <div className="w-3 h-3 bg-yellow-500 rounded-full"></div>
-                  <span className="text-gray-700 font-medium">In Use</span>
-                </div>
-                <span className="text-2xl font-bold text-yellow-600">{stats?.inUseCoils || 0}</span>
-              </div>
-              <div className="w-full bg-gray-200 rounded-full h-3 overflow-hidden">
-                <div 
-                  className="bg-gradient-to-r from-yellow-500 to-yellow-600 h-3 rounded-full transition-all duration-500"
-                  style={{ width: `${inUsePercent}%` }}
-                ></div>
-              </div>
-              <p className="text-xs text-gray-500 mt-1">{inUsePercent}% of total inventory</p>
-            </div>
-
-            {/* Depleted */}
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <div className="flex items-center gap-2">
-                  <div className="w-3 h-3 bg-red-500 rounded-full"></div>
-                  <span className="text-gray-700 font-medium">Depleted</span>
-                </div>
-                <span className="text-2xl font-bold text-red-600">{stats?.depletedCoils || 0}</span>
-              </div>
-              <div className="w-full bg-gray-200 rounded-full h-3 overflow-hidden">
-                <div 
-                  className="bg-gradient-to-r from-red-500 to-red-600 h-3 rounded-full transition-all duration-500"
-                  style={{ width: `${depletedPercent}%` }}
-                ></div>
-              </div>
-              <p className="text-xs text-gray-500 mt-1">{depletedPercent}% of total inventory</p>
-            </div>
-          </div>
-
-          {/* Material Length Available */}
-          <div className="mt-6 pt-6 border-t border-gray-200">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-gray-600 mb-1">Total Available Material</p>
-                <p className="text-3xl font-bold text-primary-600">
+              <div style={{ fontSize: 10, color: '#64748b', textTransform: 'uppercase', letterSpacing: '.4px', marginBottom: 2 }}>Total available material</div>
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: 4 }}>
+                <span style={{ fontSize: 18, fontWeight: 800, color: C.indigo.text, fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
                   {parseFloat(stats?.totalAvailableMaterialLength || 0).toFixed(0)}
-                  <span className="text-lg text-gray-500 ml-1">meters</span>
-                </p>
+                </span>
+                <span style={{ fontSize: 11, color: '#94a3b8' }}>meters</span>
               </div>
-              <div className="w-16 h-16 bg-primary-100 rounded-full flex items-center justify-center">
-                <BarChart3 className="w-8 h-8 text-primary-600" />
-              </div>
+            </div>
+            <div style={{ background: C.indigo.light, border: `1px solid ${C.indigo.border}`, borderRadius: 8, padding: 7 }}>
+              <BarChart3 size={16} style={{ color: C.indigo.bg }} />
             </div>
           </div>
         </div>
 
         {/* Production Overview */}
-        <div className="bg-white rounded-2xl shadow-lg border border-gray-200 p-6">
-          <div className="flex items-center justify-between mb-6">
-            <h3 className="text-xl font-bold text-gray-800 flex items-center gap-2">
-              <FileText className="w-6 h-6 text-emerald-600" />
-              Production Overview
-            </h3>
-            <button 
-              onClick={() => setActivePage && setActivePage('inventory')}
-              className="text-emerald-600 hover:text-emerald-700 text-sm font-medium flex items-center gap-1"
-            >
-              View Details
-              <ArrowUpRight className="w-4 h-4" />
-            </button>
-          </div>
+        <div className="sm-card sm-fadein" style={{ padding: '14px 16px' }}>
+          <SectionHead
+            icon={FileText}
+            title="Production overview"
+            action="View details"
+            onAction={() => setActivePage?.('inventory')}
+          />
 
-          <div className="grid grid-cols-2 gap-4 mb-6">
-            <div className="bg-gradient-to-br from-emerald-50 to-emerald-100 rounded-xl p-4 border border-emerald-200">
-              <p className="text-xs text-emerald-700 font-medium mb-2">Total Sheets</p>
-              <p className="text-3xl font-bold text-emerald-600">{stats?.totalFinishedProducts || 0}</p>
-              <p className="text-xs text-emerald-600 mt-1">Approved & ready</p>
+          {/* Summary tiles */}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 8 }}>
+            <div style={{ background: C.green.light, border: `1px solid ${C.green.border}`, borderRadius: 8, padding: '8px 10px' }}>
+              <div style={{ fontSize: 9, fontWeight: 700, color: C.green.text, textTransform: 'uppercase', letterSpacing: '.4px', marginBottom: 2 }}>Total sheets</div>
+              <div style={{ fontSize: 18, fontWeight: 800, color: C.green.text, fontFamily: "'Plus Jakarta Sans', sans-serif" }}>{stats?.totalFinishedProducts || 0}</div>
+              <div style={{ fontSize: 10, color: C.green.bg, marginTop: 1 }}>Approved &amp; ready</div>
             </div>
-            <div className="bg-gradient-to-br from-blue-50 to-blue-100 rounded-xl p-4 border border-blue-200">
-              <p className="text-xs text-blue-700 font-medium mb-2">Productions</p>
-              <p className="text-3xl font-bold text-blue-600">{stats?.totalProductionRecords || 0}</p>
-              <p className="text-xs text-blue-600 mt-1">Total records</p>
+            <div style={{ background: C.blue.light, border: `1px solid ${C.blue.border}`, borderRadius: 8, padding: '8px 10px' }}>
+              <div style={{ fontSize: 9, fontWeight: 700, color: C.blue.text, textTransform: 'uppercase', letterSpacing: '.4px', marginBottom: 2 }}>Productions</div>
+              <div style={{ fontSize: 18, fontWeight: 800, color: C.blue.text, fontFamily: "'Plus Jakarta Sans', sans-serif" }}>{stats?.totalProductionRecords || 0}</div>
+              <div style={{ fontSize: 10, color: C.blue.bg, marginTop: 1 }}>Total records</div>
             </div>
           </div>
 
-          {/* Approval Status */}
-          <div className="space-y-3">
-            <div className="flex items-center justify-between p-4 bg-gray-50 rounded-xl">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 bg-green-100 rounded-full flex items-center justify-center">
-                  <CheckCircle className="w-5 h-5 text-green-600" />
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-gray-800">Approved</p>
-                  <p className="text-xs text-gray-500">Ready for delivery</p>
-                </div>
-              </div>
-              <span className="text-2xl font-bold text-green-600">
-                {(stats?.totalProductionRecords || 0) - (stats?.pendingApprovals || 0)}
-              </span>
+          {/* Approval rows */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 8px', background: C.green.light, border: `1px solid ${C.green.border}`, borderRadius: 8, marginBottom: 6 }}>
+            <div style={{ width: 26, height: 26, borderRadius: '50%', background: C.green.bg + '20', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+              <CheckCircle size={13} style={{ color: C.green.bg }} />
             </div>
-
-            <div className="flex items-center justify-between p-4 bg-orange-50 rounded-xl border-2 border-orange-200">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 bg-orange-500 rounded-full flex items-center justify-center">
-                  <Clock className="w-5 h-5 text-white" />
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-gray-800">Pending Review</p>
-                  <p className="text-xs text-orange-600 font-medium">Needs your approval</p>
-                </div>
-              </div>
-              <span className="text-2xl font-bold text-orange-600">{stats?.pendingApprovals || 0}</span>
+            <div style={{ flex: 1 }}>
+              <div style={{ fontSize: 11, fontWeight: 600, color: '#1e293b' }}>Approved</div>
+              <div style={{ fontSize: 10, color: '#94a3b8' }}>Ready for delivery</div>
             </div>
+            <div style={{ fontSize: 15, fontWeight: 800, color: C.green.text, fontFamily: "'Plus Jakarta Sans', sans-serif" }}>{approvedRecords}</div>
           </div>
 
-          {/* Action Button */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 8px', background: C.orange.light, border: `1px solid ${C.orange.border}`, borderRadius: 8 }}>
+            <div style={{ width: 26, height: 26, borderRadius: '50%', background: C.orange.bg + '20', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+              <Clock size={13} style={{ color: C.orange.bg }} />
+            </div>
+            <div style={{ flex: 1 }}>
+              <div style={{ fontSize: 11, fontWeight: 600, color: '#1e293b' }}>Pending review</div>
+              <div style={{ fontSize: 10, color: C.orange.text }}>Needs your approval</div>
+            </div>
+            <div style={{ fontSize: 15, fontWeight: 800, color: C.orange.text, fontFamily: "'Plus Jakarta Sans', sans-serif" }}>{stats?.pendingApprovals || 0}</div>
+          </div>
+
           {stats?.pendingApprovals > 0 && (
             <button
-              onClick={() => setActivePage && setActivePage('inventory')}
-              className="w-full mt-4 px-4 py-3 bg-gradient-to-r from-orange-500 to-red-500 text-white rounded-xl hover:from-orange-600 hover:to-red-600 transition-all font-semibold flex items-center justify-center gap-2"
+              onClick={() => setActivePage?.('inventory')}
+              style={{ marginTop: 8, width: '100%', padding: '7px 0', borderRadius: 8, background: C.orange.bg, color: '#fff', fontSize: 11, fontWeight: 700, border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5 }}
             >
-              Review {stats.pendingApprovals} Pending Approval{stats.pendingApprovals !== 1 ? 's' : ''}
-              <ArrowUpRight className="w-5 h-5" />
+              Review {stats.pendingApprovals} pending approval{stats.pendingApprovals !== 1 ? 's' : ''}
+              <ArrowUpRight size={12} />
             </button>
           )}
         </div>
       </div>
 
       {/* Quick Actions */}
-      <div className="bg-gradient-to-br from-primary-600 to-blue-600 rounded-2xl shadow-xl p-6 text-white">
-        <h2 className="text-2xl font-bold mb-6 flex items-center gap-2">
-          <Activity className="w-7 h-7" />
-          Quick Actions
-        </h2>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          <button 
-            onClick={() => setActivePage && setActivePage('inventory')}
-            className="bg-white bg-opacity-20 hover:bg-opacity-30 backdrop-blur-sm rounded-xl p-4 text-center transition-all hover:scale-105 transform"
-          >
-            <Package className="w-8 h-8 mx-auto mb-2" />
-            <p className="text-sm font-medium">View Inventory</p>
-          </button>
-          <button 
-            onClick={() => setActivePage && setActivePage('inventory')}
-            className="bg-white bg-opacity-20 hover:bg-opacity-30 backdrop-blur-sm rounded-xl p-4 text-center transition-all hover:scale-105 transform"
-          >
-            <Truck className="w-8 h-8 mx-auto mb-2" />
-            <p className="text-sm font-medium">Stock Entries</p>
-          </button>
-          <button 
-            onClick={() => setActivePage && setActivePage('inventory')}
-            className="bg-white bg-opacity-20 hover:bg-opacity-30 backdrop-blur-sm rounded-xl p-4 text-center transition-all hover:scale-105 transform"
-          >
-            <CheckCircle className="w-8 h-8 mx-auto mb-2" />
-            <p className="text-sm font-medium">Approve Production</p>
-          </button>
-          <button 
-            onClick={() => setActivePage && setActivePage('reports')}
-            className="bg-white bg-opacity-20 hover:bg-opacity-30 backdrop-blur-sm rounded-xl p-4 text-center transition-all hover:scale-105 transform"
-          >
-            <FileText className="w-8 h-8 mx-auto mb-2" />
-            <p className="text-sm font-medium">View Reports</p>
-          </button>
+      <div className="sm-card sm-fadein" style={{ padding: '14px 16px' }}>
+        <SectionHead icon={Zap} title="Quick actions" />
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6 }}>
+          {[
+            { icon: Package,      label: 'View inventory',    page: 'inventory', color: C.blue   },
+            { icon: Truck,        label: 'Stock entries',     page: 'inventory', color: C.violet },
+            { icon: CheckCircle,  label: 'Approve production',page: 'inventory', color: C.green  },
+            { icon: FileText,     label: 'View reports',      page: 'reports',   color: C.indigo },
+          ].map(({ icon: Icon, label, page, color }) => (
+            <button
+              key={label}
+              onClick={() => setActivePage?.(page)}
+              style={{ background: color.light, border: `1px solid ${color.border}`, borderRadius: 8, padding: '10px 6px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5, cursor: 'pointer', transition: 'all .15s' }}
+              onMouseEnter={e => e.currentTarget.style.transform = 'translateY(-2px)'}
+              onMouseLeave={e => e.currentTarget.style.transform = 'none'}
+            >
+              <div style={{ background: color.bg + '18', borderRadius: 7, padding: 7 }}>
+                <Icon size={14} style={{ color: color.bg }} />
+              </div>
+              <span style={{ fontSize: 10, fontWeight: 600, color: color.text, textAlign: 'center', lineHeight: 1.3 }}>{label}</span>
+            </button>
+          ))}
         </div>
       </div>
 
       {/* Recent Activities */}
-      <div className="bg-white rounded-2xl shadow-lg border border-gray-200 p-6">
-        <div className="flex items-center justify-between mb-6">
-          <h3 className="text-2xl font-bold text-gray-800 flex items-center gap-2">
-            <Clock className="w-6 h-6 text-primary-600" />
-            Recent Activity
-          </h3>
-          <span className="text-sm text-gray-500">Last 2 days</span>
-        </div>
-
-        {stats?.recentActivities && stats.recentActivities.length > 0 ? (
-          <div className="space-y-3">
-            {stats.recentActivities.map((activity, index) => {
-              // Determine icon and color based on activity type
-              let Icon = FileText;
-              let colorClass = 'bg-gray-100 text-gray-600';
-              
-              if (activity.type === 'STOCK_ENTRY') {
-                Icon = Truck;
-                colorClass = 'bg-blue-100 text-blue-600';
-              } else if (activity.type === 'PRODUCTION_APPROVED') {
-                Icon = CheckCircle;
-                colorClass = 'bg-green-100 text-green-600';
-              } else if (activity.type === 'PRODUCTION_PENDING') {
-                Icon = Clock;
-                colorClass = 'bg-orange-100 text-orange-600';
-              }
-              
-              // Format timestamp
-              const timeAgo = formatTimeAgo(activity.timestamp);
-              
-              return (
-                <div 
-                  key={index} 
-                  className="flex items-start gap-4 p-4 rounded-xl hover:bg-gray-50 transition-colors border border-gray-100"
-                >
-                  <div className={`w-12 h-12 ${colorClass} rounded-full flex items-center justify-center flex-shrink-0`}>
-                    <Icon className="w-6 h-6" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <h4 className="font-semibold text-gray-800 text-sm">{activity.title}</h4>
-                    <p className="text-sm text-gray-600 mt-1">{activity.description}</p>
-                    <div className="flex items-center gap-3 mt-2 text-xs text-gray-500">
-                      <span className="flex items-center gap-1">
-                        <Users className="w-3 h-3" />
-                        {activity.performedBy}
-                      </span>
-                      <span>•</span>
-                      <span>{timeAgo}</span>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
+      <div className="sm-card sm-fadein" style={{ padding: '14px 16px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <Clock size={13} style={{ color: '#64748b' }} />
+            <span style={{ fontSize: 12, fontWeight: 700, color: '#1e293b' }}>Recent activity</span>
           </div>
+          <span style={{ fontSize: 10, color: '#94a3b8' }}>Last 2 days</span>
+        </div>
+        {stats?.recentActivities?.length > 0 ? (
+          stats.recentActivities.map((activity, i) => (
+            <ActivityRow
+              key={i}
+              activity={activity}
+              formatTimeAgo={formatTimeAgo}
+              isLast={i === stats.recentActivities.length - 1}
+            />
+          ))
         ) : (
-          <div className="text-center py-12">
-            <Activity className="w-16 h-16 text-gray-300 mx-auto mb-4" />
-            <p className="text-gray-500">No recent activities in the last 2 days</p>
+          <div style={{ textAlign: 'center', padding: '16px 0', fontSize: 11, color: '#94a3b8' }}>
+            No recent activities in the last 2 days
           </div>
         )}
       </div>
 
-      {/* System Health Indicator */}
-      <div className="bg-white rounded-2xl shadow-lg border border-gray-200 p-6">
-        <h3 className="text-lg font-semibold text-gray-800 mb-4 flex items-center gap-2">
-          <Activity className="w-5 h-5 text-primary-600" />
-          System Status
-        </h3>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="flex items-center gap-3 p-3 bg-green-50 rounded-lg border border-green-200">
-            <div className="w-3 h-3 bg-green-500 rounded-full animate-pulse"></div>
+      {/* System status strip */}
+      <div
+        className="sm-fadein"
+        style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 10, padding: '8px 14px', display: 'flex', alignItems: 'center' }}
+      >
+        {[
+          { label: 'Inventory system',    val: 'Operational' },
+          { label: 'Production tracking', val: 'Active'       },
+          { label: 'Data sync',           val: 'Up to date'   },
+        ].map(({ label, val }) => (
+          <div key={label} style={{ display: 'flex', alignItems: 'center', gap: 7, flex: 1 }}>
+            <span className="sm-pulse" style={{ width: 6, height: 6, borderRadius: '50%', background: '#22c55e', flexShrink: 0, display: 'block' }} />
             <div>
-              <p className="text-sm font-medium text-gray-800">Inventory System</p>
-              <p className="text-xs text-green-600">Operational</p>
+              <div style={{ fontSize: 11, fontWeight: 600, color: '#1e293b' }}>{label}</div>
+              <div style={{ fontSize: 10, color: '#22c55e', fontWeight: 600 }}>{val}</div>
             </div>
           </div>
-          <div className="flex items-center gap-3 p-3 bg-green-50 rounded-lg border border-green-200">
-            <div className="w-3 h-3 bg-green-500 rounded-full animate-pulse"></div>
-            <div>
-              <p className="text-sm font-medium text-gray-800">Production Tracking</p>
-              <p className="text-xs text-green-600">Active</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-3 p-3 bg-green-50 rounded-lg border border-green-200">
-            <div className="w-3 h-3 bg-green-500 rounded-full animate-pulse"></div>
-            <div>
-              <p className="text-sm font-medium text-gray-800">Data Sync</p>
-              <p className="text-xs text-green-600">Up to date</p>
-            </div>
-          </div>
-        </div>
+        ))}
       </div>
     </div>
   );

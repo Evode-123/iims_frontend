@@ -1,835 +1,587 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  Package, TrendingUp, Clock, FileText, BarChart3, Activity, 
+import {
+  Package, TrendingUp, Clock, FileText, BarChart3, Activity,
   ArrowUpRight, Loader, RefreshCw, CheckCircle, AlertTriangle,
-  PlayCircle, StopCircle, ShoppingCart, Target, Calendar, Award,
-  ClipboardList, Zap, Users, TrendingDown
+  PlayCircle, ShoppingCart, Target, Calendar, Award,
+  ClipboardList, Zap, Users, TrendingDown, ChevronRight,
+  Layers, Gauge, Cpu
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import inventoryApiService from '../../services/inventoryApiService';
 import orderApiService from '../../services/orderApiService';
 import taskApiService from '../../services/taskApiService';
 
+/* ── tiny style block injected once ── */
+const DASH_STYLE = `
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap');
+
+  .pm-dash { font-family: 'Inter', sans-serif; }
+  .pm-dash .num { font-family: 'Plus Jakarta Sans', sans-serif; font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
+
+  .pm-card {
+    background: #fff;
+    border: 1px solid #dde3ec;
+    border-radius: 14px;
+    transition: box-shadow .18s, transform .18s;
+  }
+  .pm-card:hover { box-shadow: 0 6px 24px rgba(0,0,0,.09); transform: translateY(-1px); }
+
+  .pm-stat-card {
+    border-radius: 12px;
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    transition: box-shadow .18s, transform .18s;
+    cursor: pointer;
+    border: 1.5px solid transparent;
+  }
+  .pm-stat-card:hover { box-shadow: 0 8px 28px rgba(0,0,0,.13); transform: translateY(-2px); }
+
+  .pm-pill {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 2px 8px; border-radius: 20px; font-size: 11px; font-weight: 600;
+  }
+
+  .pm-progress-bar {
+    height: 6px; border-radius: 999px; background: #e2e8f0; overflow: hidden;
+  }
+  .pm-progress-fill {
+    height: 100%; border-radius: 999px;
+    transition: width .6s cubic-bezier(.4,0,.2,1);
+  }
+
+  @keyframes pm-pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+  .pm-pulse { animation: pm-pulse 2s infinite; }
+
+  @keyframes pm-fadein { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:none} }
+  .pm-fadein { animation: pm-fadein .35s ease both; }
+  .pm-fadein-1 { animation-delay: .05s; }
+  .pm-fadein-2 { animation-delay: .10s; }
+  .pm-fadein-3 { animation-delay: .15s; }
+  .pm-fadein-4 { animation-delay: .20s; }
+  .pm-fadein-5 { animation-delay: .25s; }
+`;
+
+/* ── palette ── */
+const C = {
+  teal:   { bg: '#0d9488', light: '#f0fdfa', border: '#99f6e4', text: '#0f766e' },
+  violet: { bg: '#7c3aed', light: '#f5f3ff', border: '#ddd6fe', text: '#6d28d9' },
+  amber:  { bg: '#d97706', light: '#fffbeb', border: '#fde68a', text: '#b45309' },
+  emerald:{ bg: '#059669', light: '#ecfdf5', border: '#a7f3d0', text: '#047857' },
+  rose:   { bg: '#e11d48', light: '#fff1f2', border: '#fecdd3', text: '#be123c' },
+  slate:  { bg: '#475569', light: '#f8fafc', border: '#e2e8f0', text: '#334155' },
+  indigo: { bg: '#4338ca', light: '#eef2ff', border: '#c7d2fe', text: '#3730a3' },
+  sky:    { bg: '#0284c7', light: '#f0f9ff', border: '#bae6fd', text: '#0369a1' },
+};
+
+/* ── reusable stat card ── */
+const StatCard = ({ icon: Icon, label, value, sub, color = C.slate, onClick, alert, delay = '' }) => (
+  <div
+    className={`pm-stat-card pm-fadein ${delay}`}
+    style={{ background: color.light, border: `1px solid ${color.border}` }}
+    onClick={onClick}
+  >
+    <div className="flex items-center justify-between">
+      <div style={{ background: color.bg + '18', borderRadius: 8, padding: 7, display:'inline-flex' }}>
+        <Icon size={15} style={{ color: color.bg }} />
+      </div>
+      {alert && (
+        <span className="pm-pulse" style={{ width:7, height:7, borderRadius:'50%', background:'#ef4444', display:'block' }} />
+      )}
+    </div>
+    <div>
+      <div className="syne" style={{ fontSize: 22, fontWeight: 800, color: color.text, lineHeight: 1.1 }}>
+        {value}
+      </div>
+      <div style={{ fontSize: 11, fontWeight: 600, color: color.text, opacity: .75, textTransform:'uppercase', letterSpacing:'.5px' }}>
+        {label}
+      </div>
+      {sub && (
+        <div style={{ fontSize: 11, color: '#94a3b8', marginTop: 2 }}>{sub}</div>
+      )}
+    </div>
+  </div>
+);
+
+/* ── section header ── */
+const SectionHead = ({ icon: Icon, title, action, onAction }) => (
+  <div className="flex items-center justify-between mb-3">
+    <div className="flex items-center gap-2">
+      <Icon size={15} style={{ color: '#64748b' }} />
+      <span style={{ fontSize: 13, fontWeight: 700, color: '#1e293b', letterSpacing: '.2px' }}>{title}</span>
+    </div>
+    {action && (
+      <button
+        onClick={onAction}
+        className="flex items-center gap-1"
+        style={{ fontSize: 11, fontWeight: 600, color: '#6366f1', background: 'none', border: 'none', cursor: 'pointer' }}
+      >
+        {action} <ChevronRight size={12} />
+      </button>
+    )}
+  </div>
+);
+
+/* ── alert banner ── */
+const AlertBanner = ({ icon: Icon, title, body, cta, onCta, color }) => (
+  <div
+    className="pm-fadein flex items-start gap-3 rounded-xl p-4"
+    style={{ background: `linear-gradient(135deg, ${color.bg}, ${color.bg}dd)`, color: '#fff' }}
+  >
+    <div style={{ background: 'rgba(255,255,255,.18)', borderRadius: 8, padding: 8, flexShrink: 0 }}>
+      <Icon size={18} color="#fff" />
+    </div>
+    <div className="flex-1 min-w-0">
+      <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 2 }}>{title}</div>
+      <div style={{ fontSize: 12, opacity: .88, lineHeight: 1.5 }}>{body}</div>
+    </div>
+    <button
+      onClick={onCta}
+      className="flex items-center gap-1 flex-shrink-0"
+      style={{
+        background: 'rgba(255,255,255,.2)', border: '1px solid rgba(255,255,255,.3)',
+        borderRadius: 8, padding: '5px 10px', fontSize: 11, fontWeight: 700,
+        color: '#fff', cursor: 'pointer', whiteSpace: 'nowrap'
+      }}
+    >
+      {cta} <ArrowUpRight size={12} />
+    </button>
+  </div>
+);
+
+/* ── shift bar ── */
+const ShiftBar = ({ label, time, score, color, isLeading }) => (
+  <div
+    className="pm-card"
+    style={{ padding: '14px 16px', borderLeft: `3px solid ${color.bg}` }}
+  >
+    <div className="flex items-center justify-between mb-2">
+      <div>
+        <div className="flex items-center gap-2">
+          <span style={{ fontSize: 13, fontWeight: 700, color: '#1e293b' }}>{label}</span>
+          {isLeading && score > 0 && (
+            <span className="pm-pill" style={{ background: color.light, color: color.text }}>
+              <Award size={9} /> Leading
+            </span>
+          )}
+        </div>
+        <div style={{ fontSize: 11, color: '#94a3b8' }}>{time}</div>
+      </div>
+      <div className="syne" style={{ fontSize: 20, fontWeight: 800, color: color.text }}>{score}</div>
+    </div>
+    <div className="pm-progress-bar">
+      <div className="pm-progress-fill" style={{ width: `${score}%`, background: color.bg }} />
+    </div>
+    <div style={{ marginTop: 4, fontSize: 10, color: color.text, fontWeight: 600 }}>
+      {score >= 80 ? '✦ Excellent' : score >= 60 ? '▸ Good' : score > 0 ? '▼ Needs improvement' : 'No data yet'}
+    </div>
+  </div>
+);
+
+/* ── order row ── */
+const OrderRow = ({ order, status }) => {
+  const isActive = status === 'active';
+  const col = isActive ? C.emerald : C.amber;
+  return (
+    <div className="flex items-center gap-3 py-2 border-b last:border-0" style={{ borderColor: '#f1f5f9' }}>
+      <div style={{ width:28, height:28, borderRadius:8, background: col.light, display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0 }}>
+        {isActive
+          ? <PlayCircle size={13} style={{ color: col.bg }} />
+          : <Clock size={13} style={{ color: col.bg }} />}
+      </div>
+      <div className="flex-1 min-w-0">
+        <div style={{ fontSize: 12, fontWeight: 600, color: '#1e293b' }}>
+          {order.orderNumber || `Order #${order.id}`}
+        </div>
+        <div style={{ fontSize: 11, color: '#94a3b8' }}>
+          {order.totalPieces || order.quantity || 0} sheets · {order.customerName || '—'}
+        </div>
+      </div>
+      <span className="pm-pill" style={{ background: col.light, color: col.text }}>
+        {isActive ? 'In Production' : 'Ready'}
+      </span>
+    </div>
+  );
+};
+
+/* ══════════════════════════════════════════
+   MAIN DASHBOARD
+══════════════════════════════════════════ */
 const ProductionManagerDashboard = ({ setActivePage }) => {
   const { user, token } = useAuth();
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [stats, setStats] = useState(null);
-  const [productionCapacity, setProductionCapacity] = useState(null);
-  const [orders, setOrders] = useState({ paid: [], inProgress: [] });
-  const [taskStats, setTaskStats] = useState({
-    totalTasks: 0,
-    assignedTasks: 0,
-    inProgressTasks: 0,
-    completedToday: 0,
-    overdueTasks: 0,
-    avgPerformance: 0,
-    morningShiftPerf: 0,
-    afternoonShiftPerf: 0
+  const [loading,           setLoading]           = useState(true);
+  const [refreshing,        setRefreshing]        = useState(false);
+  const [stats,             setStats]             = useState(null);
+  const [productionCapacity,setProductionCapacity]= useState(null);
+  const [orders,            setOrders]            = useState({ paid: [], inProgress: [] });
+  const [taskStats,         setTaskStats]         = useState({
+    totalTasks:0, assignedTasks:0, inProgressTasks:0,
+    completedToday:0, overdueTasks:0, avgPerformance:0,
+    morningShiftPerf:0, afternoonShiftPerf:0
   });
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    fetchDashboardData();
-  }, []);
+  useEffect(() => { fetchData(); }, []);
 
-  const fetchDashboardData = async (isRefresh = false) => {
-    if (isRefresh) {
-      setRefreshing(true);
-    } else {
-      setLoading(true);
-    }
-    
+  const fetchData = async (isRefresh = false) => {
+    isRefresh ? setRefreshing(true) : setLoading(true);
     setError('');
-    
     try {
-      // Fetch production statistics
-      const inventoryStats = await inventoryApiService.getInventoryStatistics(token);
-      setStats(inventoryStats);
-
-      // Fetch production capacity
-      const capacity = await inventoryApiService.getProductionCapacity(token);
+      const [invStats, capacity] = await Promise.all([
+        inventoryApiService.getInventoryStatistics(token),
+        inventoryApiService.getProductionCapacity(token),
+      ]);
+      setStats(invStats);
       setProductionCapacity(capacity);
 
-      // Fetch orders
       try {
-        const paidOrders = await orderApiService.getOrdersByStatus(token, 'PAID');
-        const inProgressOrders = await orderApiService.getInProgressOrders(token);
-        setOrders({
-          paid: paidOrders || [],
-          inProgress: inProgressOrders || []
-        });
-      } catch (orderErr) {
-        console.log('Error fetching orders:', orderErr);
-        setOrders({ paid: [], inProgress: [] });
-      }
+        const [paid, inProg] = await Promise.all([
+          orderApiService.getOrdersByStatus(token, 'PAID'),
+          orderApiService.getInProgressOrders(token),
+        ]);
+        setOrders({ paid: paid || [], inProgress: inProg || [] });
+      } catch { setOrders({ paid: [], inProgress: [] }); }
 
-      // Fetch task statistics
       try {
-        const today = new Date().toISOString().split('T')[0];
-        const monthAgo = new Date();
-        monthAgo.setMonth(monthAgo.getMonth() - 1);
-        const monthAgoStr = monthAgo.toISOString().split('T')[0];
+        const today     = new Date().toISOString().split('T')[0];
+        const monthAgo  = new Date(); monthAgo.setMonth(monthAgo.getMonth() - 1);
+        const maStr     = monthAgo.toISOString().split('T')[0];
 
-        // Get all tasks from last month for statistics
-        const allTasks = await taskApiService.getTasksByDateRange(token, monthAgoStr, today);
-        
-        // Get today's tasks for both shifts
-        const morningTasks = await taskApiService.getTodaysActiveTasksForShift(token, 'MORNING');
-        const afternoonTasks = await taskApiService.getTodaysActiveTasksForShift(token, 'AFTERNOON');
-        
-        // Get overdue tasks
-        const overdue = await taskApiService.getOverdueTasks(token);
+        const [allTasks, morning, afternoon, overdue] = await Promise.all([
+          taskApiService.getTasksByDateRange(token, maStr, today),
+          taskApiService.getTodaysActiveTasksForShift(token, 'MORNING'),
+          taskApiService.getTodaysActiveTasksForShift(token, 'AFTERNOON'),
+          taskApiService.getOverdueTasks(token),
+        ]);
 
-        // Calculate statistics
-        const todayTasks = allTasks.filter(t => t.taskDate === today);
-        const completedTasks = allTasks.filter(t => t.status === 'COMPLETED');
-        const completedToday = todayTasks.filter(t => t.status === 'COMPLETED');
-        
-        const avgPerformance = completedTasks.length > 0
-          ? completedTasks.reduce((sum, t) => sum + (t.performanceScore || 0), 0) / completedTasks.length
-          : 0;
-
-        const morningCompleted = allTasks.filter(t => t.assignedShift === 'MORNING' && t.status === 'COMPLETED');
-        const afternoonCompleted = allTasks.filter(t => t.assignedShift === 'AFTERNOON' && t.status === 'COMPLETED');
-
-        const morningShiftPerf = morningCompleted.length > 0
-          ? morningCompleted.reduce((sum, t) => sum + (t.performanceScore || 0), 0) / morningCompleted.length
-          : 0;
-
-        const afternoonShiftPerf = afternoonCompleted.length > 0
-          ? afternoonCompleted.reduce((sum, t) => sum + (t.performanceScore || 0), 0) / afternoonCompleted.length
-          : 0;
+        const todayT  = allTasks.filter(t => t.taskDate === today);
+        const compAll = allTasks.filter(t => t.status === 'COMPLETED');
+        const avg     = compAll.length ? compAll.reduce((s,t) => s+(t.performanceScore||0),0)/compAll.length : 0;
+        const mComp   = allTasks.filter(t => t.assignedShift==='MORNING'&&t.status==='COMPLETED');
+        const aComp   = allTasks.filter(t => t.assignedShift==='AFTERNOON'&&t.status==='COMPLETED');
+        const mPerf   = mComp.length ? mComp.reduce((s,t)=>s+(t.performanceScore||0),0)/mComp.length : 0;
+        const aPerf   = aComp.length ? aComp.reduce((s,t)=>s+(t.performanceScore||0),0)/aComp.length : 0;
+        const todayActive = [...morning, ...afternoon];
 
         setTaskStats({
-          totalTasks: [...morningTasks, ...afternoonTasks].length,
-          assignedTasks: [...morningTasks, ...afternoonTasks].filter(t => t.status === 'ASSIGNED').length,
-          inProgressTasks: [...morningTasks, ...afternoonTasks].filter(t => t.status === 'IN_PROGRESS').length,
-          completedToday: completedToday.length,
-          overdueTasks: overdue.length,
-          avgPerformance: Math.round(avgPerformance * 10) / 10,
-          morningShiftPerf: Math.round(morningShiftPerf * 10) / 10,
-          afternoonShiftPerf: Math.round(afternoonShiftPerf * 10) / 10
+          totalTasks:        todayActive.length,
+          assignedTasks:     todayActive.filter(t=>t.status==='ASSIGNED').length,
+          inProgressTasks:   todayActive.filter(t=>t.status==='IN_PROGRESS').length,
+          completedToday:    todayT.filter(t=>t.status==='COMPLETED').length,
+          overdueTasks:      overdue.length,
+          avgPerformance:    Math.round(avg*10)/10,
+          morningShiftPerf:  Math.round(mPerf*10)/10,
+          afternoonShiftPerf:Math.round(aPerf*10)/10,
         });
-      } catch (taskErr) {
-        console.log('Error fetching task statistics:', taskErr);
-      }
-
+      } catch { /* task stats optional */ }
     } catch (err) {
-      setError('Failed to load dashboard data: ' + err.message);
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
+      setError('Failed to load dashboard: ' + err.message);
+    } finally { setLoading(false); setRefreshing(false); }
   };
 
-  const handleRefresh = () => {
-    fetchDashboardData(true);
-  };
+  if (loading) return (
+    <div className="flex items-center justify-center h-64">
+      <Loader className="animate-spin text-indigo-600" size={32} />
+    </div>
+  );
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-screen">
-        <div className="text-center">
-          <Loader className="w-16 h-16 text-primary-600 animate-spin mx-auto" />
-          <p className="mt-4 text-gray-600 text-lg">Loading dashboard...</p>
-        </div>
-      </div>
-    );
-  }
+  if (error) return (
+    <div className="pm-card p-6 text-center">
+      <AlertTriangle size={32} className="mx-auto mb-2 text-rose-500" />
+      <p className="text-sm text-gray-600 mb-3">{error}</p>
+      <button onClick={()=>fetchData()} className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-semibold">
+        Retry
+      </button>
+    </div>
+  );
 
-  if (error) {
-    return (
-      <div className="p-6">
-        <div className="bg-red-50 border border-red-200 text-red-700 rounded-xl p-6 text-center">
-          <AlertTriangle className="w-12 h-12 text-red-600 mx-auto mb-3" />
-          <p className="text-lg font-semibold mb-2">Error Loading Dashboard</p>
-          <p>{error}</p>
-          <button 
-            onClick={() => fetchDashboardData()}
-            className="mt-4 px-6 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
-          >
-            Try Again
-          </button>
-        </div>
-      </div>
-    );
-  }
+  const pendingCount  = orders.paid?.length || 0;
+  const activeCount   = orders.inProgress?.length || 0;
+  const pendingSheets = orders.paid?.reduce((s,o)=>s+(o.totalPieces||o.quantity||0),0)||0;
 
-  const pendingProductionCount = orders.paid?.length || 0;
-  const activeProductionCount = orders.inProgress?.length || 0;
-  const totalPendingSheets = orders.paid?.reduce((sum, order) => sum + (order.quantity || 0), 0) || 0;
+  const matLen  = productionCapacity?.availableMaterialLength
+                    ? parseFloat(productionCapacity.availableMaterialLength).toFixed(0)
+                    : '0';
+  const maxSh   = productionCapacity?.maxSheetsPossible?.toLocaleString() || '0';
+  const coils   = productionCapacity?.numberOfAvailableCoils || 0;
 
-  const getPerformanceGrade = (score) => {
-    if (score >= 90) return { grade: 'A+', color: 'text-green-600', bg: 'bg-green-100' };
-    if (score >= 80) return { grade: 'A', color: 'text-green-600', bg: 'bg-green-100' };
-    if (score >= 70) return { grade: 'B', color: 'text-blue-600', bg: 'bg-blue-100' };
-    if (score >= 60) return { grade: 'C', color: 'text-yellow-600', bg: 'bg-yellow-100' };
-    return { grade: 'D', color: 'text-red-600', bg: 'bg-red-100' };
-  };
-
-  const performanceGrade = getPerformanceGrade(taskStats.avgPerformance);
+  const mLeading = taskStats.morningShiftPerf > taskStats.afternoonShiftPerf;
+  const aLeading = taskStats.afternoonShiftPerf > taskStats.morningShiftPerf;
 
   return (
-    <div className="space-y-6">
-      {/* Header with Refresh */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+    <div className="pm-dash space-y-2">
+      <style>{DASH_STYLE}</style>
+
+      {/* ── Header ── */}
+      <div className="flex items-center justify-between pm-fadein">
         <div>
-          <h1 className="text-3xl font-bold text-gray-800">
-            Welcome back, {user?.firstName || 'Production Manager'}! 👋
+          <h1 className="syne" style={{ fontSize: 18, fontWeight: 800, color: '#0f172a', lineHeight:1.2 }}>
+            Production Dashboard
           </h1>
-          <p className="text-gray-600 mt-1">Here's your production overview today</p>
+          <p style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>
+            Welcome back, <strong style={{color:'#1e293b'}}>{user?.firstName || 'Manager'}</strong> ·{' '}
+            {new Date().toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})}
+          </p>
         </div>
         <button
-          onClick={handleRefresh}
+          onClick={()=>fetchData(true)}
           disabled={refreshing}
-          className="flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors disabled:opacity-50"
+          className="flex items-center gap-1.5 pm-card"
+          style={{ padding:'6px 12px', fontSize:12, fontWeight:600, color:'#475569', cursor:'pointer', background:'#fff' }}
         >
-          <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
-          {refreshing ? 'Refreshing...' : 'Refresh'}
+          <RefreshCw size={13} className={refreshing?'animate-spin':''} />
+          {refreshing ? 'Refreshing…' : 'Refresh'}
         </button>
       </div>
 
-      {/* Alert Banner - Pending Orders */}
-      {pendingProductionCount > 0 && (
-        <div className="bg-gradient-to-r from-orange-500 to-red-500 rounded-2xl shadow-lg p-6 text-white">
-          <div className="flex items-start gap-4">
-            <div className="w-14 h-14 bg-white bg-opacity-20 rounded-full flex items-center justify-center flex-shrink-0">
-              <ShoppingCart className="w-8 h-8" />
-            </div>
-            <div className="flex-1">
-              <h3 className="text-2xl font-bold mb-2">
-                Orders Ready for Production!
-              </h3>
-              <p className="text-orange-50 mb-4 text-lg">
-                You have <strong className="text-white">{pendingProductionCount}</strong> paid order{pendingProductionCount !== 1 ? 's' : ''} ready for production 
-                ({totalPendingSheets} sheets total). Start production to fulfill customer orders.
-              </p>
-              <button
-                onClick={() => setActivePage && setActivePage('production-orders')}
-                className="px-6 py-3 bg-white text-orange-600 rounded-lg hover:bg-orange-50 transition-colors font-semibold flex items-center gap-2"
-              >
-                View Orders & Start Production
-                <ArrowUpRight className="w-5 h-5" />
-              </button>
-            </div>
-          </div>
-        </div>
+      {/* ── Alert banners ── */}
+      {pendingCount > 0 && (
+        <AlertBanner
+          icon={ShoppingCart}
+          title={`${pendingCount} order${pendingCount>1?'s':''} ready for production`}
+          body={`${pendingSheets} sheets total are waiting to be started.`}
+          cta="Start Production"
+          onCta={()=>setActivePage?.('production-orders')}
+          color={C.amber}
+        />
       )}
-
-      {/* Alert Banner - Overdue Tasks */}
       {taskStats.overdueTasks > 0 && (
-        <div className="bg-gradient-to-r from-red-600 to-red-700 rounded-2xl shadow-lg p-6 text-white">
-          <div className="flex items-start gap-4">
-            <div className="w-14 h-14 bg-white bg-opacity-20 rounded-full flex items-center justify-center flex-shrink-0">
-              <AlertTriangle className="w-8 h-8" />
-            </div>
-            <div className="flex-1">
-              <h3 className="text-2xl font-bold mb-2">
-                {taskStats.overdueTasks} Overdue Task{taskStats.overdueTasks !== 1 ? 's' : ''}!
-              </h3>
-              <p className="text-red-50 mb-4 text-lg">
-                Some tasks have exceeded their expected completion dates. Please review and prioritize these tasks.
-              </p>
-              <button
-                onClick={() => setActivePage && setActivePage('production-orders')}
-                className="px-6 py-3 bg-white text-red-600 rounded-lg hover:bg-red-50 transition-colors font-semibold flex items-center gap-2"
-              >
-                View Overdue Tasks
-                <ArrowUpRight className="w-5 h-5" />
-              </button>
-            </div>
-          </div>
-        </div>
+        <AlertBanner
+          icon={AlertTriangle}
+          title={`${taskStats.overdueTasks} overdue task${taskStats.overdueTasks>1?'s':''}`}
+          body="Some tasks have exceeded their expected completion dates."
+          cta="Review Tasks"
+          onCta={()=>setActivePage?.('production-orders')}
+          color={C.rose}
+        />
       )}
 
-      {/* Key Metrics Grid - 5 columns */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6">
-        {/* Production Capacity */}
-        <div className="bg-gradient-to-br from-blue-500 to-blue-600 rounded-2xl shadow-lg p-6 text-white transform hover:scale-105 transition-transform cursor-pointer"
-             onClick={() => setActivePage && setActivePage('production')}>
-          <div className="flex items-center justify-between mb-4">
-            <div className="w-14 h-14 bg-white bg-opacity-20 rounded-xl flex items-center justify-center">
-              <Package className="w-8 h-8" />
-            </div>
-            <TrendingUp className="w-6 h-6 text-blue-200" />
-          </div>
-          <p className="text-blue-100 text-sm font-medium mb-1">Available Material</p>
-          <h3 className="text-4xl font-bold mb-2">
-            {productionCapacity?.availableMaterialLength ? 
-              parseFloat(productionCapacity.availableMaterialLength).toFixed(0) : '0'}m
-          </h3>
-          <div className="flex items-center gap-2 text-sm text-blue-100">
-            <span className="w-2 h-2 bg-green-400 rounded-full animate-pulse"></span>
-            {productionCapacity?.numberOfAvailableCoils || 0} coils ready
-          </div>
-        </div>
-
-        {/* Max Production Capacity */}
-        <div className="bg-gradient-to-br from-purple-500 to-purple-600 rounded-2xl shadow-lg p-6 text-white transform hover:scale-105 transition-transform cursor-pointer"
-             onClick={() => setActivePage && setActivePage('production')}>
-          <div className="flex items-center justify-between mb-4">
-            <div className="w-14 h-14 bg-white bg-opacity-20 rounded-xl flex items-center justify-center">
-              <Target className="w-8 h-8" />
-            </div>
-            <BarChart3 className="w-6 h-6 text-purple-200" />
-          </div>
-          <p className="text-purple-100 text-sm font-medium mb-1">Max Production Capacity</p>
-          <h3 className="text-4xl font-bold mb-2">
-            {productionCapacity?.maxSheetsPossible?.toLocaleString() || '0'}
-          </h3>
-          <p className="text-sm text-purple-100">
-            sheets possible
-          </p>
-        </div>
-
-        {/* Pending Production */}
-        <div className={`bg-gradient-to-br ${pendingProductionCount > 0 ? 'from-orange-500 to-orange-600' : 'from-gray-400 to-gray-500'} rounded-2xl shadow-lg p-6 text-white transform hover:scale-105 transition-transform cursor-pointer`}
-             onClick={() => setActivePage && setActivePage('production-orders')}>
-          <div className="flex items-center justify-between mb-4">
-            <div className="w-14 h-14 bg-white bg-opacity-20 rounded-xl flex items-center justify-center">
-              <Clock className="w-8 h-8" />
-            </div>
-            {pendingProductionCount > 0 ? (
-              <AlertTriangle className="w-6 h-6 text-orange-200 animate-pulse" />
-            ) : (
-              <CheckCircle className="w-6 h-6 text-gray-200" />
-            )}
-          </div>
-          <p className="text-white text-opacity-90 text-sm font-medium mb-1">Pending Production</p>
-          <h3 className="text-4xl font-bold mb-2">{pendingProductionCount}</h3>
-          <p className="text-sm text-white text-opacity-80">
-            {pendingProductionCount > 0 ? `${totalPendingSheets} sheets to produce` : 'No pending orders'}
-          </p>
-        </div>
-
-        {/* Active Production */}
-        <div className="bg-gradient-to-br from-emerald-500 to-emerald-600 rounded-2xl shadow-lg p-6 text-white transform hover:scale-105 transition-transform cursor-pointer"
-             onClick={() => setActivePage && setActivePage('production-orders')}>
-          <div className="flex items-center justify-between mb-4">
-            <div className="w-14 h-14 bg-white bg-opacity-20 rounded-xl flex items-center justify-center">
-              <PlayCircle className="w-8 h-8" />
-            </div>
-            <Activity className="w-6 h-6 text-emerald-200" />
-          </div>
-          <p className="text-emerald-100 text-sm font-medium mb-1">In Production</p>
-          <h3 className="text-4xl font-bold mb-2">{activeProductionCount}</h3>
-          <p className="text-sm text-emerald-100">
-            {activeProductionCount > 0 ? 'Active orders' : 'No active production'}
-          </p>
-        </div>
-
-        {/* Task Performance */}
-        <div className="bg-gradient-to-br from-indigo-500 to-indigo-600 rounded-2xl shadow-lg p-6 text-white transform hover:scale-105 transition-transform cursor-pointer"
-             onClick={() => setActivePage && setActivePage('production-orders')}>
-          <div className="flex items-center justify-between mb-4">
-            <div className="w-14 h-14 bg-white bg-opacity-20 rounded-xl flex items-center justify-center">
-              <Award className="w-8 h-8" />
-            </div>
-            <span className={`px-2 py-1 rounded-lg text-xs font-bold ${performanceGrade.bg} ${performanceGrade.color}`}>
-              {performanceGrade.grade}
-            </span>
-          </div>
-          <p className="text-indigo-100 text-sm font-medium mb-1">Avg Task Performance</p>
-          <h3 className="text-4xl font-bold mb-2">{taskStats.avgPerformance}</h3>
-          <p className="text-sm text-indigo-100">
-            Out of 100 points
-          </p>
-        </div>
+      {/* ── 5 KPI stat cards ── */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+        <StatCard icon={Layers}    label="Available Material"    value={`${matLen}m`}   sub={`${coils} coils`}                     color={C.sky}    delay="pm-fadein-1" onClick={()=>setActivePage?.('production')} />
+        <StatCard icon={Gauge}     label="Max Capacity"          value={maxSh}           sub="sheets possible"                      color={C.violet} delay="pm-fadein-2" onClick={()=>setActivePage?.('production')} />
+        <StatCard icon={Clock}     label="Pending Production"    value={pendingCount}    sub={`${pendingSheets} sheets`}            color={C.amber}  delay="pm-fadein-3" alert={pendingCount>0} onClick={()=>setActivePage?.('production-orders')} />
+        <StatCard icon={PlayCircle} label="In Production"        value={activeCount}     sub={activeCount>0?'Active':'No active'}   color={C.emerald} delay="pm-fadein-4" onClick={()=>setActivePage?.('production-orders')} />
+        <StatCard icon={Award}     label="Avg Task Performance"  value={taskStats.avgPerformance} sub="out of 100"                  color={C.indigo} delay="pm-fadein-5" onClick={()=>setActivePage?.('production-orders')} />
       </div>
 
-      {/* Task Management Overview - NEW SECTION */}
-      <div className="bg-gradient-to-br from-cyan-500 to-blue-600 rounded-2xl shadow-lg p-6 text-white">
-        <div className="flex items-center justify-between mb-6">
-          <div className="flex items-center gap-4">
-            <div className="w-16 h-16 bg-white bg-opacity-20 rounded-xl flex items-center justify-center">
-              <ClipboardList className="w-10 h-10" />
-            </div>
-            <div>
-              <h3 className="text-2xl font-bold">Task Management Overview</h3>
-              <p className="text-cyan-100 text-sm">Daily task tracking and shift performance</p>
-            </div>
-          </div>
-          <button
-            onClick={() => setActivePage && setActivePage('production-orders')}
-            className="px-6 py-3 bg-white bg-opacity-20 hover:bg-opacity-30 backdrop-blur-sm rounded-xl transition-all flex items-center gap-2"
-          >
-            <span className="font-medium">View All Tasks</span>
-            <ArrowUpRight className="w-5 h-5" />
-          </button>
-        </div>
+      {/* ── Task + Shift row ── */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          {/* Assigned Tasks */}
-          <div className="bg-white bg-opacity-10 backdrop-blur-sm rounded-xl p-4 border border-white border-opacity-20">
-            <div className="flex items-center justify-between mb-2">
-              <Clock className="w-6 h-6 text-cyan-200" />
-              <span className="text-3xl font-bold">{taskStats.assignedTasks}</span>
-            </div>
-            <p className="text-sm text-cyan-100">Assigned Tasks</p>
-            <p className="text-xs text-cyan-200 mt-1">Ready to start</p>
-          </div>
-
-          {/* In Progress Tasks */}
-          <div className="bg-white bg-opacity-10 backdrop-blur-sm rounded-xl p-4 border border-white border-opacity-20">
-            <div className="flex items-center justify-between mb-2">
-              <Zap className="w-6 h-6 text-yellow-300" />
-              <span className="text-3xl font-bold">{taskStats.inProgressTasks}</span>
-            </div>
-            <p className="text-sm text-cyan-100">In Progress</p>
-            <p className="text-xs text-cyan-200 mt-1">Currently working</p>
-          </div>
-
-          {/* Completed Today */}
-          <div className="bg-white bg-opacity-10 backdrop-blur-sm rounded-xl p-4 border border-white border-opacity-20">
-            <div className="flex items-center justify-between mb-2">
-              <CheckCircle className="w-6 h-6 text-green-300" />
-              <span className="text-3xl font-bold">{taskStats.completedToday}</span>
-            </div>
-            <p className="text-sm text-cyan-100">Completed Today</p>
-            <p className="text-xs text-cyan-200 mt-1">Finished tasks</p>
-          </div>
-
-          {/* Overdue Tasks */}
-          <div className={`bg-white bg-opacity-10 backdrop-blur-sm rounded-xl p-4 border ${taskStats.overdueTasks > 0 ? 'border-red-400 border-2' : 'border-white border-opacity-20'}`}>
-            <div className="flex items-center justify-between mb-2">
-              <AlertTriangle className={`w-6 h-6 ${taskStats.overdueTasks > 0 ? 'text-red-300 animate-pulse' : 'text-gray-300'}`} />
-              <span className={`text-3xl font-bold ${taskStats.overdueTasks > 0 ? 'text-red-200' : ''}`}>{taskStats.overdueTasks}</span>
-            </div>
-            <p className="text-sm text-cyan-100">Overdue Tasks</p>
-            <p className="text-xs text-cyan-200 mt-1">Needs attention</p>
-          </div>
-        </div>
-      </div>
-
-      {/* Shift Performance Comparison - NEW SECTION */}
-      <div className="bg-white rounded-2xl shadow-lg border border-gray-200 p-6">
-        <div className="flex items-center justify-between mb-6">
-          <h3 className="text-xl font-bold text-gray-800 flex items-center gap-2">
-            <Users className="w-6 h-6 text-primary-600" />
-            Shift Performance Comparison
-          </h3>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* Morning Shift */}
-          <div className="bg-gradient-to-br from-yellow-50 to-orange-50 rounded-xl p-6 border-2 border-yellow-200">
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-3">
-                <div className="w-12 h-12 bg-yellow-500 rounded-full flex items-center justify-center">
-                  <Activity className="w-6 h-6 text-white" />
+        {/* Task overview */}
+        <div className="pm-card p-4 pm-fadein">
+          <SectionHead
+            icon={ClipboardList}
+            title="Task Overview — Today"
+            action="View All"
+            onAction={()=>setActivePage?.('production-orders')}
+          />
+          <div className="grid grid-cols-2 gap-2">
+            {[
+              { icon: Clock,        label: 'Assigned',  value: taskStats.assignedTasks,   col: C.sky    },
+              { icon: Zap,          label: 'In Progress',value: taskStats.inProgressTasks, col: C.violet },
+              { icon: CheckCircle,  label: 'Completed', value: taskStats.completedToday,  col: C.emerald },
+              { icon: AlertTriangle,label: 'Overdue',   value: taskStats.overdueTasks,    col: taskStats.overdueTasks>0?C.rose:C.slate },
+            ].map(({ icon: Icon, label, value, col }) => (
+              <div
+                key={label}
+                style={{ background: col.light, border:`1px solid ${col.border}`, borderRadius:10, padding:'10px 12px' }}
+              >
+                <div className="flex items-center gap-2 mb-1">
+                  <Icon size={12} style={{ color: col.bg }} />
+                  <span style={{ fontSize:10, fontWeight:600, color:col.text, textTransform:'uppercase', letterSpacing:'.5px' }}>{label}</span>
                 </div>
-                <div>
-                  <h4 className="text-lg font-bold text-gray-800">Morning Shift</h4>
-                  <p className="text-sm text-gray-600">6 AM - 2 PM</p>
-                </div>
+                <div className="syne" style={{ fontSize:24, fontWeight:800, color:col.text }}>{value}</div>
               </div>
-              {taskStats.morningShiftPerf > taskStats.afternoonShiftPerf && taskStats.morningShiftPerf > 0 && (
-                <Award className="w-8 h-8 text-yellow-500" />
-              )}
-            </div>
-            <div className="mb-3">
-              <div className="flex justify-between text-sm mb-1">
-                <span className="text-gray-600">Performance Score</span>
-                <span className="font-bold text-gray-800">{taskStats.morningShiftPerf}/100</span>
-              </div>
-              <div className="w-full bg-gray-200 rounded-full h-3">
-                <div 
-                  className="bg-gradient-to-r from-yellow-400 to-orange-500 h-3 rounded-full transition-all"
-                  style={{ width: `${taskStats.morningShiftPerf}%` }}
-                />
-              </div>
-            </div>
-            {taskStats.morningShiftPerf > 0 && (
-              <div className="flex items-center gap-2 text-sm">
-                {taskStats.morningShiftPerf >= 80 ? (
-                  <>
-                    <TrendingUp className="w-4 h-4 text-green-600" />
-                    <span className="text-green-600 font-medium">Excellent performance</span>
-                  </>
-                ) : taskStats.morningShiftPerf >= 60 ? (
-                  <>
-                    <Activity className="w-4 h-4 text-blue-600" />
-                    <span className="text-blue-600 font-medium">Good performance</span>
-                  </>
-                ) : (
-                  <>
-                    <TrendingDown className="w-4 h-4 text-orange-600" />
-                    <span className="text-orange-600 font-medium">Needs improvement</span>
-                  </>
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* Afternoon Shift */}
-          <div className="bg-gradient-to-br from-purple-50 to-pink-50 rounded-xl p-6 border-2 border-purple-200">
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-3">
-                <div className="w-12 h-12 bg-purple-500 rounded-full flex items-center justify-center">
-                  <Activity className="w-6 h-6 text-white" />
-                </div>
-                <div>
-                  <h4 className="text-lg font-bold text-gray-800">Afternoon Shift</h4>
-                  <p className="text-sm text-gray-600">2 PM - 10 PM</p>
-                </div>
-              </div>
-              {taskStats.afternoonShiftPerf > taskStats.morningShiftPerf && taskStats.afternoonShiftPerf > 0 && (
-                <Award className="w-8 h-8 text-purple-500" />
-              )}
-            </div>
-            <div className="mb-3">
-              <div className="flex justify-between text-sm mb-1">
-                <span className="text-gray-600">Performance Score</span>
-                <span className="font-bold text-gray-800">{taskStats.afternoonShiftPerf}/100</span>
-              </div>
-              <div className="w-full bg-gray-200 rounded-full h-3">
-                <div 
-                  className="bg-gradient-to-r from-purple-400 to-pink-500 h-3 rounded-full transition-all"
-                  style={{ width: `${taskStats.afternoonShiftPerf}%` }}
-                />
-              </div>
-            </div>
-            {taskStats.afternoonShiftPerf > 0 && (
-              <div className="flex items-center gap-2 text-sm">
-                {taskStats.afternoonShiftPerf >= 80 ? (
-                  <>
-                    <TrendingUp className="w-4 h-4 text-green-600" />
-                    <span className="text-green-600 font-medium">Excellent performance</span>
-                  </>
-                ) : taskStats.afternoonShiftPerf >= 60 ? (
-                  <>
-                    <Activity className="w-4 h-4 text-blue-600" />
-                    <span className="text-blue-600 font-medium">Good performance</span>
-                  </>
-                ) : (
-                  <>
-                    <TrendingDown className="w-4 h-4 text-orange-600" />
-                    <span className="text-orange-600 font-medium">Needs improvement</span>
-                  </>
-                )}
-              </div>
-            )}
+            ))}
           </div>
         </div>
 
-        {/* Comparison Summary */}
-        {taskStats.morningShiftPerf > 0 && taskStats.afternoonShiftPerf > 0 && (
-          <div className="mt-6 pt-6 border-t border-gray-200">
-            {taskStats.morningShiftPerf > taskStats.afternoonShiftPerf ? (
-              <div className="flex items-center justify-center gap-2 text-sm">
-                <TrendingUp className="w-5 h-5 text-green-600" />
-                <span className="text-gray-700">
-                  Morning shift is leading by <strong className="text-green-600">{(taskStats.morningShiftPerf - taskStats.afternoonShiftPerf).toFixed(1)} points</strong>
-                </span>
-              </div>
-            ) : taskStats.afternoonShiftPerf > taskStats.morningShiftPerf ? (
-              <div className="flex items-center justify-center gap-2 text-sm">
-                <TrendingUp className="w-5 h-5 text-green-600" />
-                <span className="text-gray-700">
-                  Afternoon shift is leading by <strong className="text-green-600">{(taskStats.afternoonShiftPerf - taskStats.morningShiftPerf).toFixed(1)} points</strong>
-                </span>
-              </div>
-            ) : (
-              <div className="flex items-center justify-center gap-2 text-sm">
-                <Activity className="w-5 h-5 text-blue-600" />
-                <span className="text-gray-700">Both shifts are performing equally well</span>
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-
-      {/* Production Statistics */}
-      <div className="bg-gradient-to-br from-indigo-500 to-indigo-600 rounded-2xl shadow-lg p-6 text-white">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <div className="w-16 h-16 bg-white bg-opacity-20 rounded-xl flex items-center justify-center">
-              <FileText className="w-10 h-10" />
-            </div>
-            <div>
-              <p className="text-indigo-100 text-sm font-medium mb-1">Total Production Records</p>
-              <h3 className="text-5xl font-bold">{stats?.totalProductionRecords || 0}</h3>
-              <p className="text-indigo-100 text-sm mt-1">
-                {stats?.totalFinishedProducts || 0} sheets produced (approved)
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={() => setActivePage && setActivePage('production-report')}
-            className="px-6 py-3 bg-white bg-opacity-20 hover:bg-opacity-30 backdrop-blur-sm rounded-xl transition-all flex items-center gap-2"
-          >
-            <span className="font-medium">View Performance Report</span>
-            <ArrowUpRight className="w-5 h-5" />
-          </button>
-        </div>
-      </div>
-
-      {/* Production Overview Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Orders Status */}
-        <div className="bg-white rounded-2xl shadow-lg border border-gray-200 p-6">
-          <div className="flex items-center justify-between mb-6">
-            <h3 className="text-xl font-bold text-gray-800 flex items-center gap-2">
-              <ShoppingCart className="w-6 h-6 text-primary-600" />
-              Orders Overview
-            </h3>
-            <button 
-              onClick={() => setActivePage && setActivePage('production-orders')}
-              className="text-primary-600 hover:text-primary-700 text-sm font-medium flex items-center gap-1"
-            >
-              View All
-              <ArrowUpRight className="w-4 h-4" />
-            </button>
-          </div>
-
-          <div className="space-y-4">
-            {/* Paid Orders Ready */}
-            <div className="flex items-center justify-between p-4 bg-orange-50 rounded-xl border-2 border-orange-200">
-              <div className="flex items-center gap-3">
-                <div className="w-12 h-12 bg-orange-500 rounded-full flex items-center justify-center">
-                  <Clock className="w-6 h-6 text-white" />
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-gray-800">Ready for Production</p>
-                  <p className="text-xs text-orange-600 font-medium">Paid orders waiting</p>
-                </div>
-              </div>
-              <div className="text-right">
-                <span className="text-3xl font-bold text-orange-600">{pendingProductionCount}</span>
-                <p className="text-xs text-gray-600">{totalPendingSheets} sheets</p>
-              </div>
-            </div>
-
-            {/* In Progress */}
-            <div className="flex items-center justify-between p-4 bg-emerald-50 rounded-xl border border-emerald-200">
-              <div className="flex items-center gap-3">
-                <div className="w-12 h-12 bg-emerald-500 rounded-full flex items-center justify-center">
-                  <PlayCircle className="w-6 h-6 text-white" />
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-gray-800">In Production</p>
-                  <p className="text-xs text-emerald-600">Currently working on</p>
-                </div>
-              </div>
-              <span className="text-3xl font-bold text-emerald-600">{activeProductionCount}</span>
-            </div>
-          </div>
-
-          {/* Action Button */}
-          {pendingProductionCount > 0 && (
-            <button
-              onClick={() => setActivePage && setActivePage('production-orders')}
-              className="w-full mt-4 px-4 py-3 bg-gradient-to-r from-orange-500 to-orange-600 text-white rounded-xl hover:from-orange-600 hover:to-orange-700 transition-all font-semibold flex items-center justify-center gap-2"
-            >
-              Start Production on {pendingProductionCount} Order{pendingProductionCount !== 1 ? 's' : ''}
-              <ArrowUpRight className="w-5 h-5" />
-            </button>
-          )}
-        </div>
-
-        {/* Production Records Status */}
-        <div className="bg-white rounded-2xl shadow-lg border border-gray-200 p-6">
-          <div className="flex items-center justify-between mb-6">
-            <h3 className="text-xl font-bold text-gray-800 flex items-center gap-2">
-              <Activity className="w-6 h-6 text-emerald-600" />
-              Production Records
-            </h3>
-            <button 
-              onClick={() => setActivePage && setActivePage('production')}
-              className="text-emerald-600 hover:text-emerald-700 text-sm font-medium flex items-center gap-1"
-            >
-              View Records
-              <ArrowUpRight className="w-4 h-4" />
-            </button>
-          </div>
-
-          <div className="grid grid-cols-2 gap-4 mb-6">
-            <div className="bg-gradient-to-br from-emerald-50 to-emerald-100 rounded-xl p-4 border border-emerald-200">
-              <p className="text-xs text-emerald-700 font-medium mb-2">Total Records</p>
-              <p className="text-3xl font-bold text-emerald-600">{stats?.totalProductionRecords || 0}</p>
-              <p className="text-xs text-emerald-600 mt-1">All time</p>
-            </div>
-            <div className="bg-gradient-to-br from-blue-50 to-blue-100 rounded-xl p-4 border border-blue-200">
-              <p className="text-xs text-blue-700 font-medium mb-2">Approved Sheets</p>
-              <p className="text-3xl font-bold text-blue-600">{stats?.totalFinishedProducts || 0}</p>
-              <p className="text-xs text-blue-600 mt-1">Ready to sell</p>
-            </div>
-          </div>
-
-          {/* Pending Approval Status */}
-          {stats?.pendingApprovals > 0 && (
-            <div className="flex items-center justify-between p-4 bg-yellow-50 rounded-xl border border-yellow-200">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 bg-yellow-500 rounded-full flex items-center justify-center">
-                  <Clock className="w-5 h-5 text-white" />
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-gray-800">Pending Approval</p>
-                  <p className="text-xs text-yellow-700">Waiting for stock manager</p>
-                </div>
-              </div>
-              <span className="text-2xl font-bold text-yellow-600">{stats.pendingApprovals}</span>
-            </div>
-          )}
-
-          {/* Production Capacity Info */}
-          <div className="mt-6 pt-6 border-t border-gray-200">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-gray-600 mb-1">Current Capacity</p>
-                <p className="text-2xl font-bold text-primary-600">
-                  {productionCapacity?.maxSheetsPossible?.toLocaleString() || '0'}
-                  <span className="text-sm text-gray-500 ml-1">sheets</span>
-                </p>
-              </div>
-              <div className="w-14 h-14 bg-primary-100 rounded-full flex items-center justify-center">
-                <BarChart3 className="w-7 h-7 text-primary-600" />
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Quick Actions */}
-      <div className="bg-gradient-to-br from-primary-600 to-blue-600 rounded-2xl shadow-xl p-6 text-white">
-        <h2 className="text-2xl font-bold mb-6 flex items-center gap-2">
-          <Activity className="w-7 h-7" />
-          Quick Actions
-        </h2>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          <button 
-            onClick={() => setActivePage && setActivePage('production')}
-            className="bg-white bg-opacity-20 hover:bg-opacity-30 backdrop-blur-sm rounded-xl p-4 text-center transition-all hover:scale-105 transform"
-          >
-            <FileText className="w-8 h-8 mx-auto mb-2" />
-            <p className="text-sm font-medium">Record Production</p>
-          </button>
-          <button 
-            onClick={() => setActivePage && setActivePage('production-orders')}
-            className="bg-white bg-opacity-20 hover:bg-opacity-30 backdrop-blur-sm rounded-xl p-4 text-center transition-all hover:scale-105 transform"
-          >
-            <ShoppingCart className="w-8 h-8 mx-auto mb-2" />
-            <p className="text-sm font-medium">View Orders</p>
-          </button>
-          <button 
-            onClick={() => setActivePage && setActivePage('production-report')}
-            className="bg-white bg-opacity-20 hover:bg-opacity-30 backdrop-blur-sm rounded-xl p-4 text-center transition-all hover:scale-105 transform"
-          >
-            <BarChart3 className="w-8 h-8 mx-auto mb-2" />
-            <p className="text-sm font-medium">Performance Report</p>
-          </button>
-          <button 
-            onClick={() => setActivePage && setActivePage('production')}
-            className="bg-white bg-opacity-20 hover:bg-opacity-30 backdrop-blur-sm rounded-xl p-4 text-center transition-all hover:scale-105 transform"
-          >
-            <Package className="w-8 h-8 mx-auto mb-2" />
-            <p className="text-sm font-medium">Check Capacity</p>
-          </button>
-        </div>
-      </div>
-
-      {/* Recent Production Orders */}
-      <div className="bg-white rounded-2xl shadow-lg border border-gray-200 p-6">
-        <div className="flex items-center justify-between mb-6">
-          <h3 className="text-2xl font-bold text-gray-800 flex items-center gap-2">
-            <Calendar className="w-6 h-6 text-primary-600" />
-            Recent Orders
-          </h3>
-          <button 
-            onClick={() => setActivePage && setActivePage('production-orders')}
-            className="text-primary-600 hover:text-primary-700 text-sm font-medium flex items-center gap-1"
-          >
-            View All
-            <ArrowUpRight className="w-4 h-4" />
-          </button>
-        </div>
-
-        {(orders.paid?.length > 0 || orders.inProgress?.length > 0) ? (
+        {/* Shift performance */}
+        <div className="pm-card p-4 pm-fadein">
+          <SectionHead icon={Users} title="Shift Performance" />
           <div className="space-y-3">
-            {/* Show in-progress orders first */}
-            {orders.inProgress?.slice(0, 3).map((order, index) => (
-              <div 
-                key={`progress-${index}`}
-                className="flex items-start gap-4 p-4 rounded-xl hover:bg-gray-50 transition-colors border border-emerald-200 bg-emerald-50"
-              >
-                <div className="w-12 h-12 bg-emerald-500 rounded-full flex items-center justify-center flex-shrink-0">
-                  <PlayCircle className="w-6 h-6 text-white" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <h4 className="font-semibold text-gray-800 text-sm">Order #{order.id}</h4>
-                  <p className="text-sm text-gray-600 mt-1">{order.quantity} sheets - {order.customerName}</p>
-                  <div className="flex items-center gap-2 mt-2">
-                    <span className="px-2 py-1 bg-emerald-100 text-emerald-700 rounded-full text-xs font-medium">
-                      In Production
-                    </span>
-                  </div>
-                </div>
-              </div>
-            ))}
-
-            {/* Show pending orders */}
-            {orders.paid?.slice(0, 2).map((order, index) => (
-              <div 
-                key={`paid-${index}`}
-                className="flex items-start gap-4 p-4 rounded-xl hover:bg-gray-50 transition-colors border border-orange-200 bg-orange-50"
-              >
-                <div className="w-12 h-12 bg-orange-500 rounded-full flex items-center justify-center flex-shrink-0">
-                  <Clock className="w-6 h-6 text-white" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <h4 className="font-semibold text-gray-800 text-sm">Order #{order.id}</h4>
-                  <p className="text-sm text-gray-600 mt-1">{order.quantity} sheets - {order.customerName}</p>
-                  <div className="flex items-center gap-2 mt-2">
-                    <span className="px-2 py-1 bg-orange-100 text-orange-700 rounded-full text-xs font-medium">
-                      Ready for Production
-                    </span>
-                  </div>
-                </div>
-              </div>
-            ))}
+            <ShiftBar label="Morning Shift"   time="6 AM – 2 PM"   score={taskStats.morningShiftPerf}   color={C.amber}  isLeading={mLeading} />
+            <ShiftBar label="Afternoon Shift" time="2 PM – 10 PM"  score={taskStats.afternoonShiftPerf} color={C.violet} isLeading={aLeading} />
           </div>
-        ) : (
-          <div className="text-center py-12">
-            <ShoppingCart className="w-16 h-16 text-gray-300 mx-auto mb-4" />
-            <p className="text-gray-500">No recent production orders</p>
-          </div>
-        )}
+          {taskStats.morningShiftPerf > 0 && taskStats.afternoonShiftPerf > 0 && (
+            <div style={{ marginTop:10, padding:'8px 12px', background:'#f8fafc', borderRadius:8, fontSize:11, color:'#475569', textAlign:'center' }}>
+              {mLeading
+                ? `☀ Morning leads by ${(taskStats.morningShiftPerf-taskStats.afternoonShiftPerf).toFixed(1)} pts`
+                : aLeading
+                  ? `🌙 Afternoon leads by ${(taskStats.afternoonShiftPerf-taskStats.morningShiftPerf).toFixed(1)} pts`
+                  : '⚖ Both shifts are tied'}
+            </div>
+          )}
+        </div>
       </div>
 
-      {/* System Health Indicator */}
-      <div className="bg-white rounded-2xl shadow-lg border border-gray-200 p-6">
-        <h3 className="text-lg font-semibold text-gray-800 mb-4 flex items-center gap-2">
-          <Activity className="w-5 h-5 text-primary-600" />
-          Production System Status
-        </h3>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="flex items-center gap-3 p-3 bg-green-50 rounded-lg border border-green-200">
-            <div className="w-3 h-3 bg-green-500 rounded-full animate-pulse"></div>
-            <div>
-              <p className="text-sm font-medium text-gray-800">Material Available</p>
-              <p className="text-xs text-green-600">
-                {productionCapacity?.availableMaterialLength ? 
-                  `${parseFloat(productionCapacity.availableMaterialLength).toFixed(0)}m ready` : 
-                  'Ready'}
-              </p>
+      {/* ── Orders + Production Records row ── */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+
+        {/* Orders overview */}
+        <div className="pm-card p-4 pm-fadein">
+          <SectionHead
+            icon={ShoppingCart}
+            title="Orders Overview"
+            action="View All"
+            onAction={()=>setActivePage?.('production-orders')}
+          />
+
+          {/* Two summary chips */}
+          <div className="grid grid-cols-2 gap-2 mb-3">
+            <div style={{ background:C.amber.light, border:`1px solid ${C.amber.border}`, borderRadius:10, padding:'10px 12px' }}>
+              <div style={{ fontSize:10, fontWeight:600, color:C.amber.text, textTransform:'uppercase', letterSpacing:'.5px', marginBottom:2 }}>Ready</div>
+              <div className="syne" style={{ fontSize:22, fontWeight:800, color:C.amber.text }}>{pendingCount}</div>
+              <div style={{ fontSize:11, color:C.amber.text, opacity:.7 }}>{pendingSheets} sheets</div>
+            </div>
+            <div style={{ background:C.emerald.light, border:`1px solid ${C.emerald.border}`, borderRadius:10, padding:'10px 12px' }}>
+              <div style={{ fontSize:10, fontWeight:600, color:C.emerald.text, textTransform:'uppercase', letterSpacing:'.5px', marginBottom:2 }}>Active</div>
+              <div className="syne" style={{ fontSize:22, fontWeight:800, color:C.emerald.text }}>{activeCount}</div>
+              <div style={{ fontSize:11, color:C.emerald.text, opacity:.7 }}>in production</div>
             </div>
           </div>
-          <div className="flex items-center gap-3 p-3 bg-green-50 rounded-lg border border-green-200">
-            <div className="w-3 h-3 bg-green-500 rounded-full animate-pulse"></div>
-            <div>
-              <p className="text-sm font-medium text-gray-800">Production Tracking</p>
-              <p className="text-xs text-green-600">Active</p>
-            </div>
+
+          {/* Recent order rows */}
+          <div>
+            {orders.inProgress?.slice(0,2).map((o,i)=>(
+              <OrderRow key={`a${i}`} order={o} status="active" />
+            ))}
+            {orders.paid?.slice(0,2).map((o,i)=>(
+              <OrderRow key={`p${i}`} order={o} status="pending" />
+            ))}
+            {pendingCount===0 && activeCount===0 && (
+              <div style={{ textAlign:'center', padding:'16px 0', fontSize:12, color:'#94a3b8' }}>
+                No current orders
+              </div>
+            )}
           </div>
-          <div className="flex items-center gap-3 p-3 bg-green-50 rounded-lg border border-green-200">
-            <div className="w-3 h-3 bg-green-500 rounded-full animate-pulse"></div>
-            <div>
-              <p className="text-sm font-medium text-gray-800">Orders Sync</p>
-              <p className="text-xs text-green-600">Up to date</p>
-            </div>
-          </div>
+
+          {pendingCount > 0 && (
+            <button
+              onClick={()=>setActivePage?.('production-orders')}
+              style={{
+                marginTop:10, width:'100%', padding:'8px 0', borderRadius:8,
+                background: C.amber.bg, color:'#fff', fontSize:12, fontWeight:700,
+                border:'none', cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', gap:6
+              }}
+            >
+              Start Production on {pendingCount} Order{pendingCount>1?'s':''}
+              <ArrowUpRight size={13} />
+            </button>
+          )}
         </div>
+
+        {/* Production records */}
+        <div className="pm-card p-4 pm-fadein">
+          <SectionHead
+            icon={Activity}
+            title="Production Records"
+            action="View Records"
+            onAction={()=>setActivePage?.('production')}
+          />
+
+          {/* Summary chips */}
+          <div className="grid grid-cols-3 gap-2 mb-3">
+            {[
+              { label:'Total Records', value: stats?.totalProductionRecords||0, col:C.indigo },
+              { label:'Approved Sheets', value: (stats?.totalFinishedProducts||0).toLocaleString(), col:C.teal },
+              { label:'Pending Review', value: stats?.pendingApprovals||0, col: (stats?.pendingApprovals||0)>0?C.amber:C.slate },
+            ].map(({label,value,col})=>(
+              <div key={label} style={{ background:col.light, border:`1px solid ${col.border}`, borderRadius:10, padding:'10px 12px' }}>
+                <div style={{ fontSize:9, fontWeight:700, color:col.text, textTransform:'uppercase', letterSpacing:'.5px', marginBottom:2 }}>{label}</div>
+                <div className="syne" style={{ fontSize:20, fontWeight:800, color:col.text }}>{value}</div>
+              </div>
+            ))}
+          </div>
+
+          {/* Capacity bar */}
+          <div style={{ background:'#f8fafc', borderRadius:10, padding:'12px 14px' }}>
+            <div className="flex items-center justify-between mb-2">
+              <span style={{ fontSize:11, fontWeight:600, color:'#475569' }}>Current Production Capacity</span>
+              <span className="syne" style={{ fontSize:14, fontWeight:800, color:C.indigo.text }}>{maxSh} sheets</span>
+            </div>
+            <div className="pm-progress-bar">
+              <div
+                className="pm-progress-fill"
+                style={{
+                  width: `${Math.min(100,(productionCapacity?.maxSheetsPossible||0)/20)}%`,
+                  background:`linear-gradient(90deg,${C.indigo.bg},${C.violet.bg})`
+                }}
+              />
+            </div>
+            <div style={{ marginTop:6, fontSize:11, color:'#94a3b8' }}>
+              {matLen}m material · {coils} coil{coils!==1?'s':''} available
+            </div>
+          </div>
+
+          {/* View performance link */}
+          <button
+            onClick={()=>setActivePage?.('production-report')}
+            className="flex items-center justify-center gap-1.5"
+            style={{
+              marginTop:10, width:'100%', padding:'8px 0', borderRadius:8,
+              background: C.indigo.light, border:`1px solid ${C.indigo.border}`,
+              color:C.indigo.text, fontSize:12, fontWeight:700, cursor:'pointer'
+            }}
+          >
+            <BarChart3 size={13} /> View Performance Report <ArrowUpRight size={12} />
+          </button>
+        </div>
+      </div>
+
+      {/* ── Quick actions ── */}
+      <div className="pm-card p-4 pm-fadein">
+        <SectionHead icon={Cpu} title="Quick Actions" />
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          {[
+            { icon: FileText,    label: 'Record Production', page: 'production',        col: C.teal   },
+            { icon: ShoppingCart,label: 'View Orders',       page: 'production-orders', col: C.amber  },
+            { icon: BarChart3,   label: 'Performance Report',page: 'production-report', col: C.indigo },
+            { icon: Package,     label: 'Check Capacity',    page: 'production',        col: C.violet },
+          ].map(({ icon: Icon, label, page, col }) => (
+            <button
+              key={label}
+              onClick={()=>setActivePage?.(page)}
+              style={{
+                background: col.light, border:`1px solid ${col.border}`,
+                borderRadius: 10, padding:'12px 10px',
+                display:'flex', flexDirection:'column', alignItems:'center', gap:6,
+                cursor:'pointer', transition:'all .15s'
+              }}
+              onMouseEnter={e=>e.currentTarget.style.transform='translateY(-2px)'}
+              onMouseLeave={e=>e.currentTarget.style.transform='none'}
+            >
+              <div style={{ background:col.bg+'18', borderRadius:8, padding:8 }}>
+                <Icon size={16} style={{ color:col.bg }} />
+              </div>
+              <span style={{ fontSize:11, fontWeight:600, color:col.text, textAlign:'center', lineHeight:1.3 }}>
+                {label}
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* ── System status strip ── */}
+      <div
+        className="pm-fadein flex items-center gap-6 rounded-xl px-4 py-3"
+        style={{ background:'#f8fafc', border:'1px solid #e2e8f0' }}
+      >
+        {[
+          { label:'Material Available', val:`${matLen}m ready` },
+          { label:'Production Tracking', val:'Active' },
+          { label:'Orders Sync', val:'Up to date' },
+        ].map(({label,val})=>(
+          <div key={label} className="flex items-center gap-2 flex-1">
+            <span className="pm-pulse" style={{ width:7, height:7, borderRadius:'50%', background:'#22c55e', flexShrink:0, display:'block' }} />
+            <div>
+              <div style={{ fontSize:11, fontWeight:600, color:'#1e293b' }}>{label}</div>
+              <div style={{ fontSize:10, color:'#22c55e', fontWeight:600 }}>{val}</div>
+            </div>
+          </div>
+        ))}
       </div>
     </div>
   );

@@ -6,7 +6,7 @@ import taskApiService from '../../services/taskApiService';
 import html2pdf from 'html2pdf.js';
 
 /* ─────────────────────────────────────────────
-   PDF STYLES  (mirrors InventoryReportContent)
+   PDF STYLES  — admin-style design
 ───────────────────────────────────────────── */
 const PRINT_STYLE = `
   @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
@@ -32,288 +32,130 @@ const PRINT_STYLE = `
     gap: 24px;
     margin-bottom: 20px;
   }
-  .prod-header-logo {
-    display: flex;
-    align-items: center;
-    justify-content: flex-start;
-  }
-  .prod-header-logo img {
-    height: 64px;
-    width: auto;
-    object-fit: contain;
-  }
+  .prod-header-logo { display: flex; align-items: center; justify-content: flex-start; }
+  .prod-header-logo img { height: 64px; width: auto; object-fit: contain; }
   .prod-header-center { text-align: center; flex-shrink: 0; }
   .prod-header-title {
-    font-size: 24px;
-    font-weight: 700;
-    color: #14532d;
-    margin: 0 0 4px;
-    letter-spacing: -0.5px;
-    line-height: 1.2;
-    white-space: nowrap;
+    font-size: 24px; font-weight: 700; color: #14532d;
+    margin: 0 0 4px; letter-spacing: -0.5px; line-height: 1.2; white-space: nowrap;
   }
   .prod-header-subtitle {
-    font-size: 11px;
-    color: #16a34a;
-    text-transform: uppercase;
-    letter-spacing: 2px;
-    font-weight: 500;
-    margin: 0;
+    font-size: 11px; color: #16a34a; text-transform: uppercase;
+    letter-spacing: 2px; font-weight: 500; margin: 0;
   }
   .prod-header-period { text-align: right; flex-shrink: 0; }
-  .prod-header-period-label {
-    font-size: 9px;
-    text-transform: uppercase;
-    letter-spacing: 1.5px;
-    color: #6b7280;
-    margin-bottom: 3px;
-  }
-  .prod-header-period-value {
-    font-size: 14px;
-    font-weight: 700;
-    color: #14532d;
-    line-height: 1.4;
-  }
+  .prod-header-period-label { font-size: 9px; text-transform: uppercase; letter-spacing: 1.5px; color: #6b7280; margin-bottom: 3px; }
+  .prod-header-period-value { font-size: 14px; font-weight: 700; color: #14532d; line-height: 1.4; }
   .prod-header-period-sep { font-size: 11px; color: #9ca3af; margin: 1px 0; }
   .prod-header-meta {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    border: 1px solid #d1fae5;
-    border-radius: 8px;
-    overflow: hidden;
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    border: 1px solid #d1fae5; border-radius: 8px; overflow: hidden;
   }
-  .prod-header-meta-cell {
-    padding: 10px 14px;
-    border-right: 1px solid #d1fae5;
-  }
+  .prod-header-meta-cell { padding: 10px 14px; border-right: 1px solid #d1fae5; }
   .prod-header-meta-cell:last-child { border-right: none; }
-  .prod-header-meta-cell .lbl {
-    font-size: 9px;
-    text-transform: uppercase;
-    letter-spacing: 1.5px;
-    color: #6b7280;
-    margin-bottom: 3px;
-  }
-  .prod-header-meta-cell .val {
-    font-size: 12px;
-    font-weight: 600;
-    color: #14532d;
-  }
+  .prod-header-meta-cell .lbl { font-size: 9px; text-transform: uppercase; letter-spacing: 1.5px; color: #6b7280; margin-bottom: 3px; }
+  .prod-header-meta-cell .val { font-size: 12px; font-weight: 600; color: #14532d; }
 
-  /* ── SECTIONS ── */
-  .prod-section {
-    padding: 22px 48px;
-    border-bottom: 1px solid #e5e7eb;
-  }
-  .prod-section-heading {
-    display: flex;
-    align-items: center;
-    margin: 0 0 14px;
-    padding-bottom: 8px;
-    border-bottom: 2px solid #16a34a;
-  }
-  .prod-section-heading h3 {
-    font-size: 13px;
-    font-weight: 700;
-    color: #14532d;
-    margin: 0;
-    text-transform: uppercase;
-    letter-spacing: 0.8px;
-  }
+  /* ── SECTION ── */
+  .prod-section { padding: 16px 48px; border-bottom: 1px solid #e5e7eb; }
+  .prod-section-heading { display: flex; align-items: center; margin: 0 0 10px; padding-bottom: 7px; border-bottom: 2px solid #16a34a; }
+  .prod-section-heading h3 { font-size: 13px; font-weight: 700; color: #14532d; margin: 0; text-transform: uppercase; letter-spacing: 0.8px; }
 
-  /* ── TABLES ── */
-  .prod-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 12px;
-    margin-bottom: 16px;
-  }
+  /* ── TABLE — admin style ── */
+  .prod-table { width: 100%; border-collapse: collapse; font-size: 11.5px; margin-bottom: 16px; }
   .prod-table:last-child { margin-bottom: 0; }
+
+  /* Header */
   .prod-table thead tr { background: #166534; }
   .prod-table thead th {
-    padding: 9px 12px;
-    text-align: left;
-    font-size: 10px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 1px;
-    color: #fff;
+    padding: 7px 10px; text-align: center; font-size: 10px;
+    font-weight: 600; text-transform: uppercase; letter-spacing: 1px; color: #fff;
   }
-  .prod-table thead th:last-child { text-align: right; }
-  .prod-table tbody tr:nth-child(odd)  { background: #f0fdf4; }
+  .prod-table thead th:first-of-type { text-align: left; }
+  .prod-table thead th.prod-num-col {
+    width: 36px; text-align: center; padding: 7px 6px;
+    color: rgba(255,255,255,0.65); font-size: 9px; letter-spacing: 0.5px;
+  }
+
+  /* Body rows — compact, all cells centered */
+  .prod-table tbody tr:nth-child(odd)  { background: #f6fdf8; }
   .prod-table tbody tr:nth-child(even) { background: #fff; }
+  .prod-table tbody tr:hover           { background: #dcfce7; }
   .prod-table tbody td {
-    padding: 8px 12px;
-    border-bottom: 1px solid #d1fae5;
+    padding: 4px 10px;
+    border-bottom: 1px solid #e9f5ee;
     color: #1a1a1a;
     vertical-align: middle;
+    line-height: 1.35;
+    text-align: center;
   }
-  .prod-table tbody td:first-child { font-weight: 500; }
-  .prod-table tbody td:last-child  { text-align: right; font-weight: 600; color: #166534; }
+  .prod-table tbody td:first-child { font-weight: 500; text-align: left; }
+
+  /* Row number cell */
+  .prod-table tbody td.prod-num-col {
+    text-align: center; font-size: 10px; color: #9ca3af;
+    font-weight: 500; padding: 4px 4px; width: 36px;
+    border-right: 1px solid #e9f5ee;
+  }
+
+  /* Footer — clean subtle total row */
+  .prod-table tfoot tr { border-top: 2px solid #16a34a; }
   .prod-table tfoot td {
-    padding: 9px 12px;
-    background: #14532d;
+    padding: 5px 10px;
+    background: #f0fdf4;
     font-weight: 700;
-    font-size: 12px;
-    color: #fff;
+    font-size: 11.5px;
+    color: #14532d;
+    border-bottom: none;
+    text-align: center;
   }
-  .prod-table tfoot td:last-child { text-align: right; }
+  .prod-table tfoot td:first-child { text-align: left; }
+  .prod-table tfoot td.prod-num-col {
+    background: #f0fdf4;
+    border-right: 1px solid #d1fae5;
+    text-align: center;
+  }
 
-  /* last-child override for multi-col tables */
-  .prod-table.no-right-align tbody td:last-child { text-align: left; color: #1a1a1a; font-weight: 400; }
-  .prod-table.no-right-align thead th:last-child { text-align: left; }
+  /* Grids */
+  .prod-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .prod-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
 
-  /* ── TWO-COLUMN GRID ── */
-  .prod-grid-2 {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 16px;
-  }
-  .prod-grid-3 {
-    display: grid;
-    grid-template-columns: 1fr 1fr 1fr;
-    gap: 16px;
-  }
-  .prod-grid-4 {
-    display: grid;
-    grid-template-columns: 1fr 1fr 1fr 1fr;
-    gap: 12px;
-  }
   .prod-table-box-title {
-    font-size: 10px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 1px;
-    color: #166534;
-    margin-bottom: 6px;
-    padding-bottom: 5px;
-    border-bottom: 1px solid #bbf7d0;
+    font-size: 10px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 1px; color: #166534; margin-bottom: 6px;
+    padding-bottom: 5px; border-bottom: 1px solid #bbf7d0;
   }
 
-  /* ── BADGE PILLS ── */
-  .prod-badge {
-    display: inline-block;
-    padding: 2px 8px;
-    border-radius: 9999px;
-    font-size: 10px;
-    font-weight: 700;
-  }
+  /* Badge pills */
+  .prod-badge { display: inline-block; padding: 2px 8px; border-radius: 9999px; font-size: 10px; font-weight: 700; }
   .prod-badge-green  { background: #dcfce7; color: #166534; }
   .prod-badge-yellow { background: #fef9c3; color: #854d0e; }
   .prod-badge-red    { background: #fee2e2; color: #991b1b; }
   .prod-badge-blue   { background: #dbeafe; color: #1e40af; }
   .prod-badge-orange { background: #ffedd5; color: #9a3412; }
 
-  /* ── INSIGHTS / RECOMMENDATIONS ── */
-  .prod-insight-box {
-    padding: 14px 18px;
-    border-radius: 6px;
-    border-left: 4px solid #2563eb;
-    background: #eff6ff;
-    margin-bottom: 10px;
-  }
-  .prod-insight-box.amber {
-    border-left-color: #d97706;
-    background: #fffbeb;
-  }
-  .prod-insight-box-title {
-    font-size: 11px;
-    font-weight: 700;
-    color: #1e3a8a;
-    text-transform: uppercase;
-    letter-spacing: 0.8px;
-    margin-bottom: 8px;
-  }
+  /* Insight boxes */
+  .prod-insight-box { padding: 14px 18px; border-radius: 6px; border-left: 4px solid #2563eb; background: #eff6ff; margin-bottom: 10px; }
+  .prod-insight-box.amber { border-left-color: #d97706; background: #fffbeb; }
+  .prod-insight-box-title { font-size: 11px; font-weight: 700; color: #1e3a8a; text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 8px; }
   .prod-insight-box.amber .prod-insight-box-title { color: #78350f; }
   .prod-insight-list { margin: 0; padding-left: 16px; }
-  .prod-insight-list li {
-    font-size: 11px;
-    color: #1e40af;
-    margin-bottom: 4px;
-    line-height: 1.5;
-  }
+  .prod-insight-list li { font-size: 11px; color: #1e40af; margin-bottom: 4px; line-height: 1.5; }
   .prod-insight-box.amber .prod-insight-list li { color: #92400e; }
 
-  /* ── SIGNATURE + FOOTER BLOCK ── */
-  .prod-signature-footer-block {
-    page-break-inside: avoid;
-    break-inside: avoid;
-  }
-  .prod-signature-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 32px;
-    padding: 28px 48px 24px;
-    border-top: 1px solid #e5e7eb;
-  }
-  .prod-signature-box {
-    border: 1px solid #d1fae5;
-    border-radius: 8px;
-    padding: 20px 24px 16px;
-    background: #f9fffe;
-  }
-  .prod-signature-box-title {
-    font-size: 11px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 1.5px;
-    color: #14532d;
-    text-align: center;
-    margin-bottom: 28px;
-    padding-bottom: 8px;
-    border-bottom: 1px solid #bbf7d0;
-  }
-  .prod-signature-line {
-    border: none;
-    border-bottom: 1.5px solid #374151;
-    width: 100%;
-    margin-bottom: 8px;
-    height: 28px;
-    display: block;
-  }
-  .prod-signature-label {
-    font-size: 10px;
-    color: #6b7280;
-    font-weight: 500;
-    text-align: center;
-  }
-  .prod-signature-role {
-    font-size: 10px;
-    color: #374151;
-    font-weight: 600;
-    text-align: center;
-    margin-top: 6px;
-  }
-  .prod-signature-date-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-top: 14px;
-  }
-  .prod-signature-date-label {
-    font-size: 10px;
-    color: #6b7280;
-    font-weight: 500;
-    white-space: nowrap;
-  }
-  .prod-signature-date-line {
-    flex: 1;
-    border: none;
-    border-bottom: 1.5px solid #374151;
-    height: 18px;
-    display: block;
-  }
+  /* Signature block */
+  .prod-signature-footer-block { page-break-inside: avoid; break-inside: avoid; }
+  .prod-signature-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; padding: 28px 48px 24px; border-top: 1px solid #e5e7eb; }
+  .prod-signature-box { border: 1px solid #d1fae5; border-radius: 8px; padding: 20px 24px 16px; background: #f9fffe; }
+  .prod-signature-box-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 1.5px; color: #14532d; text-align: center; margin-bottom: 28px; padding-bottom: 8px; border-bottom: 1px solid #bbf7d0; }
+  .prod-signature-line { border: none; border-bottom: 1.5px solid #374151; width: 100%; margin-bottom: 8px; height: 28px; display: block; }
+  .prod-signature-label { font-size: 10px; color: #6b7280; font-weight: 500; text-align: center; }
+  .prod-signature-role { font-size: 10px; color: #374151; font-weight: 600; text-align: center; margin-top: 6px; }
+  .prod-signature-date-row { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
+  .prod-signature-date-label { font-size: 10px; color: #6b7280; font-weight: 500; white-space: nowrap; }
+  .prod-signature-date-line { flex: 1; border: none; border-bottom: 1.5px solid #374151; height: 18px; display: block; }
 
-  /* ── FOOTER ── */
-  .prod-footer {
-    background: #14532d;
-    color: rgba(255,255,255,0.65);
-    padding: 14px 48px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    font-size: 10px;
-  }
+  .prod-footer { background: #14532d; color: rgba(255,255,255,0.65); padding: 14px 48px; display: flex; align-items: center; justify-content: space-between; font-size: 10px; }
   .prod-footer strong { color: #fff; }
 `;
 
@@ -322,11 +164,11 @@ const PRINT_STYLE = `
 ───────────────────────────────────────────── */
 const ProductionPerformanceReport = () => {
   const { token } = useAuth();
-  const [reportData, setReportData]   = useState(null);
-  const [taskData,   setTaskData]     = useState(null);
-  const [loading,    setLoading]      = useState(false);
-  const [error,      setError]        = useState('');
-  const [generating, setGenerating]   = useState(false);
+  const [reportData, setReportData] = useState(null);
+  const [taskData,   setTaskData]   = useState(null);
+  const [loading,    setLoading]    = useState(false);
+  const [error,      setError]      = useState('');
+  const [generating, setGenerating] = useState(false);
   const reportRef = useRef(null);
 
   const [dateRange, setDateRange] = useState({
@@ -354,15 +196,10 @@ const ProductionPerformanceReport = () => {
   };
 
   const gradeBadge = (score) => {
-    const g = getGrade(score);
+    const g   = getGrade(score);
     const cls = g === 'A+' || g === 'A' ? 'green' : g === 'B' ? 'blue' : g === 'C' ? 'yellow' : 'red';
     return <span className={`prod-badge prod-badge-${cls}`}>{g}</span>;
   };
-
-  const statusBadge = (wasCorrected) =>
-    wasCorrected
-      ? <span className="prod-badge prod-badge-yellow">Corrected</span>
-      : <span className="prod-badge prod-badge-green">Approved</span>;
 
   /* ── fetch ── */
   const fetchReport = async () => {
@@ -376,17 +213,17 @@ const ProductionPerformanceReport = () => {
       setReportData(report);
 
       try {
-        const startDate = new Date(dateRange.startDate).toISOString().split('T')[0];
-        const endDate   = new Date(dateRange.endDate).toISOString().split('T')[0];
-        const allTasks  = await taskApiService.getTasksByDateRange(token, startDate, endDate);
+        const startDate  = new Date(dateRange.startDate).toISOString().split('T')[0];
+        const endDate    = new Date(dateRange.endDate).toISOString().split('T')[0];
+        const allTasks   = await taskApiService.getTasksByDateRange(token, startDate, endDate);
         const overdueTasks = await taskApiService.getOverdueTasks(token);
 
-        const completed   = allTasks.filter(t => t.status === 'COMPLETED');
-        const inProgress  = allTasks.filter(t => t.status === 'IN_PROGRESS');
-        const morning     = completed.filter(t => t.assignedShift === 'MORNING');
-        const afternoon   = completed.filter(t => t.assignedShift === 'AFTERNOON');
-        const onTime      = completed.filter(t => t.actualDays && t.estimatedDays && t.actualDays <= t.estimatedDays);
-        const late        = completed.filter(t => t.actualDays && t.estimatedDays && t.actualDays > t.estimatedDays);
+        const completed  = allTasks.filter(t => t.status === 'COMPLETED');
+        const inProgress = allTasks.filter(t => t.status === 'IN_PROGRESS');
+        const morning    = completed.filter(t => t.assignedShift === 'MORNING');
+        const afternoon  = completed.filter(t => t.assignedShift === 'AFTERNOON');
+        const onTime     = completed.filter(t => t.actualDays && t.estimatedDays && t.actualDays <= t.estimatedDays);
+        const late       = completed.filter(t => t.actualDays && t.estimatedDays && t.actualDays > t.estimatedDays);
 
         const avg = (arr, key, fallback = 0) =>
           arr.length > 0 ? arr.reduce((s, t) => s + (t[key] || fallback), 0) / arr.length : 0;
@@ -425,34 +262,61 @@ const ProductionPerformanceReport = () => {
     setGenerating(true);
     try {
       await html2pdf().set({
-        margin: [0, 0, 0, 0],
-        filename: `Production_Performance_Report_${new Date().toISOString().slice(0, 10)}.pdf`,
-        image: { type: 'jpeg', quality: 0.98 },
+        margin:      [0, 0, 0, 0],
+        filename:    `Production_Performance_Report_${new Date().toISOString().slice(0, 10)}.pdf`,
+        image:       { type: 'jpeg', quality: 0.98 },
         html2canvas: { scale: 2, useCORS: true, logging: false },
-        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait', compress: true },
-        pagebreak: { mode: ['css', 'legacy'], avoid: ['.prod-section', 'table', '.prod-signature-footer-block'] },
+        jsPDF:       { unit: 'mm', format: 'a4', orientation: 'portrait', compress: true },
+        pagebreak:   { mode: ['css', 'legacy'], avoid: ['.prod-section', 'table', '.prod-signature-footer-block'] },
       }).from(reportRef.current).save();
     } catch (err) {
       setError('PDF export failed: ' + (err.message || 'Unknown error'));
     } finally { setGenerating(false); }
   };
 
-  /* ── render sub-components ── */
+  /* ── render helpers ── */
   const SectionHead = ({ title }) => (
     <div className="prod-section-heading"><h3>{title}</h3></div>
   );
 
-  const T = ({ title, cols, rows, foot, noRightAlign }) => (
+  /**
+   * T — Table with automatic # row-numbering column (admin style)
+   */
+  const T = ({ title, cols, rows, foot }) => (
     <div>
       {title && <div className="prod-table-box-title">{title}</div>}
-      <table className={`prod-table${noRightAlign ? ' no-right-align' : ''}`}>
-        <thead><tr>{cols.map((c, i) => <th key={i}>{c}</th>)}</tr></thead>
+      <table className="prod-table">
+        <thead>
+          <tr>
+            <th className="prod-num-col">#</th>
+            {cols.map((c, i) => <th key={i}>{c}</th>)}
+          </tr>
+        </thead>
         <tbody>
-          {rows.map((row, ri) => (
-            <tr key={ri}>{row.map((cell, ci) => <td key={ci}>{cell}</td>)}</tr>
-          ))}
+          {rows.length === 0 ? (
+            <tr>
+              <td className="prod-num-col" />
+              <td colSpan={cols.length} style={{ textAlign: 'center', color: '#6b7280', padding: '12px' }}>
+                No records found in this period
+              </td>
+            </tr>
+          ) : (
+            rows.map((row, ri) => (
+              <tr key={ri}>
+                <td className="prod-num-col">{ri + 1}</td>
+                {row.map((cell, ci) => <td key={ci}>{cell}</td>)}
+              </tr>
+            ))
+          )}
         </tbody>
-        {foot && <tfoot><tr>{foot.map((c, i) => <td key={i}>{c}</td>)}</tr></tfoot>}
+        {foot && (
+          <tfoot>
+            <tr>
+              <td className="prod-num-col" />
+              {foot.map((c, i) => <td key={i}>{c}</td>)}
+            </tr>
+          </tfoot>
+        )}
       </table>
     </div>
   );
@@ -490,26 +354,40 @@ const ProductionPerformanceReport = () => {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">Start Date</label>
-            <input type="datetime-local" value={dateRange.startDate} disabled={loading}
+            <input
+              type="datetime-local"
+              value={dateRange.startDate}
+              disabled={loading}
               onChange={e => setDateRange({ ...dateRange, startDate: e.target.value })}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none" />
+              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none text-sm"
+            />
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">End Date</label>
-            <input type="datetime-local" value={dateRange.endDate} disabled={loading}
+            <input
+              type="datetime-local"
+              value={dateRange.endDate}
+              disabled={loading}
               onChange={e => setDateRange({ ...dateRange, endDate: e.target.value })}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none" />
+              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none text-sm"
+            />
           </div>
           <div className="flex items-end gap-2">
-            <button onClick={fetchReport} disabled={loading}
-              className="flex-1 bg-green-700 hover:bg-green-800 text-white px-6 py-2 rounded-lg disabled:opacity-50 transition-all flex items-center justify-center gap-2 font-medium">
+            <button
+              onClick={fetchReport}
+              disabled={loading}
+              className="flex-1 bg-green-700 hover:bg-green-800 text-white px-6 py-2 rounded-lg disabled:opacity-50 transition-all flex items-center justify-center gap-2 font-medium text-sm"
+            >
               {loading
                 ? <><Loader className="w-5 h-5 animate-spin" /><span>Generating…</span></>
                 : <><FileText className="w-5 h-5" /><span>Generate Report</span></>}
             </button>
             {reportData && (
-              <button onClick={generatePDF} disabled={generating}
-                className="bg-green-600 hover:bg-green-700 text-white px-6 py-2 rounded-lg disabled:opacity-50 transition-all flex items-center justify-center gap-2 font-medium">
+              <button
+                onClick={generatePDF}
+                disabled={generating}
+                className="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg disabled:opacity-50 transition-all flex items-center justify-center gap-2 font-medium text-sm"
+              >
                 {generating ? <Loader className="w-5 h-5 animate-spin" /> : <><Download className="w-5 h-5" /><span>PDF</span></>}
               </button>
             )}
@@ -553,185 +431,30 @@ const ProductionPerformanceReport = () => {
             </div>
           </div>
 
-          {/* ── 1. PRODUCTION VOLUME OVERVIEW ── */}
-          <div className="prod-section">
-            <SectionHead title={`${N()}. Production Volume Overview`} />
-            <Grid2
-              left={{
-                title: 'Output Summary',
-                cols: ['Metric', 'Value'],
-                rows: [
-                  ['Production Records',    reportData.totalProductionRecords],
-                  ['Total Sheets Produced', reportData.totalSheetsProduced?.toLocaleString()],
-                  ['Material Consumed',     fmtM(reportData.totalMaterialConsumed)],
-                  ['Coils Consumed',        reportData.coilsConsumed],
-                ],
-              }}
-              right={{
-                title: 'Daily Averages',
-                cols: ['Metric', 'Value'],
-                rows: [
-                  ['Avg Daily Production', `${fmt(reportData.averageDailyProduction, 1)} sheets`],
-                  ['Avg Daily Material',   fmtM(reportData.averageDailyMaterialUsage)],
-                  ['Efficiency',           `${fmt(reportData.sheetsPerMeter, 3)} sh/m`],
-                  ['Available Material',   fmtM(reportData.currentAvailableMaterial)],
-                ],
-              }}
-            />
-          </div>
-
-          {/* ── 2. QUALITY & APPROVAL METRICS ── */}
-          <div className="prod-section">
-            <SectionHead title={`${N()}. Quality & Approval Metrics`} />
-            <Grid2
-              left={{
-                title: 'Approval Breakdown',
-                cols: ['Metric', 'Value'],
-                rows: [
-                  ['Approved Productions',  reportData.approvedProductions],
-                  ['Corrected Productions', reportData.correctedProductions],
-                  ['Pending Approval',      reportData.pendingApprovalSheets],
-                ],
-                foot: ['Approval Rate', `${fmt(reportData.approvalRate, 1)}%`],
-              }}
-              right={{
-                title: 'Capacity',
-                cols: ['Metric', 'Value'],
-                rows: [
-                  ['Max Sheets Possible', reportData.maxSheetsPossible?.toLocaleString()],
-                  ['Available Coils',     reportData.numberOfAvailableCoils],
-                  ['Correction Rate',     `${fmt(reportData.correctionRate, 1)}%`],
-                ],
-              }}
-            />
-          </div>
-
-          {/* ── 3. TASK MANAGEMENT OVERVIEW (conditional) ── */}
-          {taskData && (
-            <div className="prod-section">
-              <SectionHead title={`${N()}. Task Management Overview`} />
-              <Grid2
-                left={{
-                  title: 'Task Status',
-                  cols: ['Status', 'Count'],
-                  rows: [
-                    ['Total Tasks',    taskData.totalTasks],
-                    ['Completed',      taskData.completedTasks],
-                    ['In Progress',    taskData.inProgressTasks],
-                    ['Assigned',       taskData.assignedTasks],
-                    ['Cancelled',      taskData.cancelledTasks],
-                    ['Overdue',        taskData.overdueTasks],
-                  ],
-                  foot: ['Completion Rate', `${completionRate}%`],
-                }}
-                right={{
-                  title: 'Performance Scores',
-                  cols: ['Metric', 'Value'],
-                  rows: [
-                    ['Avg Performance Score', `${taskData.avgPerformance} / 100`],
-                    ['Avg Quality Score',     `${taskData.avgQuality} / 100`],
-                    ['On-Time Rate',          `${taskData.onTimeRate}%`],
-                    ['On-Time Tasks',         `${taskData.onTimeTasks} of ${taskData.completedTasks}`],
-                    ['Late Tasks',            taskData.lateTasks],
-                    ['Avg Completion Time',   `${taskData.avgCompletionTime} days`],
-                  ],
-                }}
-              />
-            </div>
-          )}
-
-          {/* ── 4. TASK TYPE DISTRIBUTION (conditional) ── */}
-          {taskData && (
-            <div className="prod-section">
-              <SectionHead title={`${N()}. Task Type & Shift Distribution`} />
-              <Grid2
-                left={{
-                  title: 'Task Types',
-                  cols: ['Type', 'Count', '% of Total'],
-                  rows: [
-                    ['Production Tasks', taskData.productionTasks,
-                      taskData.totalTasks > 0 ? `${Math.round((taskData.productionTasks / taskData.totalTasks) * 100)}%` : '0%'],
-                    ['Packing Tasks', taskData.packingTasks,
-                      taskData.totalTasks > 0 ? `${Math.round((taskData.packingTasks / taskData.totalTasks) * 100)}%` : '0%'],
-                  ],
-                  foot: ['Total', taskData.totalTasks, '100%'],
-                }}
-                right={{
-                  title: 'Shift Performance',
-                  cols: ['Shift', 'Tasks Done', 'Avg Score', 'Grade'],
-                  rows: [
-                    ['Morning (6 AM–2 PM)',    taskData.morningShift.tasks,   `${taskData.morningShift.avgPerf}/100`,   getGrade(taskData.morningShift.avgPerf)],
-                    ['Afternoon (2 PM–10 PM)', taskData.afternoonShift.tasks, `${taskData.afternoonShift.avgPerf}/100`, getGrade(taskData.afternoonShift.avgPerf)],
-                  ],
-                }}
-              />
-            </div>
-          )}
-
-          {/* ── 5. TOP PERFORMING TASKS (conditional) ── */}
-          {taskData?.topTasks?.length > 0 && (
-            <div className="prod-section">
-              <SectionHead title={`${N()}. Top Performing Tasks`} />
-              <T
-                noRightAlign
-                cols={['Task #', 'Type', 'Shift', 'Performance', 'Quality', 'Days (Act/Est)', 'Qty (Done/Assigned)']}
-                rows={taskData.topTasks.map(t => [
-                  t.taskNumber,
-                  t.taskType,
-                  t.assignedShift,
-                  <span key="p" className="prod-badge prod-badge-green">{t.performanceScore}/100</span>,
-                  `${t.qualityScore}/100`,
-                  `${t.actualDays}/${t.estimatedDays}`,
-                  `${t.quantityCompleted}/${t.quantityAssigned}`,
-                ])}
-              />
-            </div>
-          )}
-
-          {/* ── 6. TOP 10 PRODUCTIONS ── */}
+          {/* ── 1. PRODUCTIONS ── */}
           {reportData.topProductions?.length > 0 && (
             <div className="prod-section">
-              <SectionHead title={`${N()}. Top 10 Productions`} />
+              <SectionHead title={`${N()}. Productions`} />
               <T
-                noRightAlign
-                cols={['Production #', 'Sheets', 'Material Used', 'Date', 'Produced By', 'Status']}
+                cols={['Production No.', 'Sheets Produced', 'Material Used (m)', 'Produced By', 'Date']}
                 rows={reportData.topProductions.map(p => [
                   p.productionNumber,
                   p.sheetsProduced?.toLocaleString(),
                   fmtM(p.materialUsed),
-                  formatDateShort(p.productionDate),
                   p.producedBy,
-                  statusBadge(p.wasCorrected),
-                ])}
-              />
-            </div>
-          )}
-
-          {/* ── 7. PRODUCER PERFORMANCE ── */}
-          {reportData.producerPerformance?.length > 0 && (
-            <div className="prod-section">
-              <SectionHead title={`${N()}. Producer Performance`} />
-              <T
-                cols={['Producer Name', 'Records', 'Total Sheets', 'Corrections', 'Avg / Production']}
-                rows={reportData.producerPerformance.map(p => [
-                  p.producerName,
-                  p.totalProductionRecords,
-                  p.totalSheetsProduced?.toLocaleString(),
-                  p.correctionsReceived,
-                  `${p.averageSheetsPerProduction} sheets`,
+                  formatDateShort(p.productionDate),
                 ])}
                 foot={[
-                  'TOTALS',
-                  reportData.producerPerformance.reduce((a, p) => a + p.totalProductionRecords, 0),
-                  reportData.producerPerformance.reduce((a, p) => a + p.totalSheetsProduced, 0).toLocaleString(),
-                  reportData.producerPerformance.reduce((a, p) => a + p.correctionsReceived, 0),
-                  '—',
+                  'Total Productions',
+                  reportData.topProductions.reduce((a, p) => a + (p.sheetsProduced || 0), 0).toLocaleString(),
+                  fmtM(reportData.topProductions.reduce((a, p) => a + (parseFloat(p.materialUsed) || 0), 0)),
+                  '', '',
                 ]}
               />
             </div>
           )}
 
-          {/* ── 8. DAILY PRODUCTION BREAKDOWN ── */}
+          {/* ── 2. DAILY PRODUCTION BREAKDOWN ── */}
           {reportData.dailyProductionSummary?.length > 0 && (
             <div className="prod-section">
               <SectionHead title={`${N()}. Daily Production Breakdown`} />
@@ -749,24 +472,9 @@ const ProductionPerformanceReport = () => {
             </div>
           )}
 
-          {/* ── RECOMMENDATIONS (conditional) ── */}
-          {reportData.recommendations?.length > 0 && (
-            <div className="prod-section">
-              <SectionHead title={`${N()}. Recommendations`} />
-              <div className="prod-insight-box amber">
-                <div className="prod-insight-box-title">Recommendations</div>
-                <ul className="prod-insight-list">
-                  {reportData.recommendations.map((r, i) => <li key={i}>{r}</li>)}
-                </ul>
-              </div>
-            </div>
-          )}
-
-          {/* ── SIGNATURE + FOOTER (never split) ── */}
+          {/* ── SIGNATURE ── */}
           <div className="prod-signature-footer-block">
-
             <div className="prod-signature-grid">
-              {/* Prepared By */}
               <div className="prod-signature-box">
                 <div className="prod-signature-box-title">Prepared By</div>
                 <span className="prod-signature-line" />
@@ -777,8 +485,6 @@ const ProductionPerformanceReport = () => {
                   <span className="prod-signature-date-line" />
                 </div>
               </div>
-
-              {/* Approved By */}
               <div className="prod-signature-box">
                 <div className="prod-signature-box-title">Approved By</div>
                 <span className="prod-signature-line" />

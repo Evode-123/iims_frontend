@@ -1,14 +1,15 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useRef } from 'react';
 import {
-  FileText, Download, RefreshCw, AlertCircle, CheckCircle,
-  Filter, ChevronDown, ChevronUp, Activity, Loader, X
+  FileText, Download, AlertCircle, CheckCircle,
+  ChevronDown, Loader, X, BarChart3, TrendingUp, TrendingDown,
+  DollarSign, CreditCard, AlertTriangle, Calendar
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import orderApiService from '../../services/orderApiService';
 import html2pdf from 'html2pdf.js';
 
 /* ─────────────────────────────────────────────
-   PDF STYLES — mirrors Receptionist & Admin Reports
+   PDF STYLES  (mirrors admin report style)
 ───────────────────────────────────────────── */
 const PRINT_STYLE = `
   @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
@@ -21,402 +22,325 @@ const PRINT_STYLE = `
     background: #fff;
   }
 
-  /* ── HEADER ── */
-  .fin-header {
-    background: #fff;
-    padding: 36px 48px 28px;
-    border-bottom: 3px solid #16a34a;
-  }
+  /* ── Header ── */
+  .fin-header { background: #fff; padding: 36px 48px 28px; border-bottom: 3px solid #16a34a; }
   .fin-header-top {
-    display: grid;
-    grid-template-columns: 1fr auto 1fr;
-    align-items: center;
-    gap: 24px;
-    margin-bottom: 20px;
+    display: grid; grid-template-columns: 1fr auto 1fr;
+    align-items: center; gap: 24px; margin-bottom: 20px;
   }
-  .fin-header-logo {
-    display: flex;
-    align-items: center;
-    justify-content: flex-start;
-  }
-  .fin-header-logo img {
-    height: 64px;
-    width: auto;
-    object-fit: contain;
-  }
+  .fin-header-logo { display: flex; align-items: center; justify-content: flex-start; }
+  .fin-header-logo img { height: 64px; width: auto; object-fit: contain; }
   .fin-header-center { text-align: center; flex-shrink: 0; }
   .fin-header-title {
-    font-size: 24px;
-    font-weight: 700;
-    color: #14532d;
-    margin: 0 0 4px;
-    letter-spacing: -0.5px;
-    line-height: 1.2;
-    white-space: nowrap;
+    font-size: 24px; font-weight: 700; color: #14532d;
+    margin: 0 0 4px; letter-spacing: -0.5px; line-height: 1.2; white-space: nowrap;
   }
   .fin-header-subtitle {
-    font-size: 11px;
-    color: #16a34a;
-    text-transform: uppercase;
-    letter-spacing: 2px;
-    font-weight: 500;
-    margin: 0;
+    font-size: 11px; color: #16a34a; text-transform: uppercase;
+    letter-spacing: 2px; font-weight: 500; margin: 0;
   }
   .fin-header-period { text-align: right; flex-shrink: 0; }
-  .fin-header-period-label {
-    font-size: 9px;
-    text-transform: uppercase;
-    letter-spacing: 1.5px;
-    color: #6b7280;
-    margin-bottom: 3px;
-  }
-  .fin-header-period-value {
-    font-size: 14px;
-    font-weight: 700;
-    color: #14532d;
-    line-height: 1.4;
-  }
+  .fin-header-period-label { font-size: 9px; text-transform: uppercase; letter-spacing: 1.5px; color: #6b7280; margin-bottom: 3px; }
+  .fin-header-period-value { font-size: 14px; font-weight: 700; color: #14532d; line-height: 1.4; }
   .fin-header-period-sep { font-size: 11px; color: #9ca3af; margin: 1px 0; }
   .fin-header-meta {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    border: 1px solid #d1fae5;
-    border-radius: 8px;
-    overflow: hidden;
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    border: 1px solid #d1fae5; border-radius: 8px; overflow: hidden;
   }
-  .fin-header-meta-cell {
-    padding: 10px 14px;
-    border-right: 1px solid #d1fae5;
-  }
+  .fin-header-meta-cell { padding: 10px 14px; border-right: 1px solid #d1fae5; }
   .fin-header-meta-cell:last-child { border-right: none; }
-  .fin-header-meta-cell .lbl {
-    font-size: 9px;
-    text-transform: uppercase;
-    letter-spacing: 1.5px;
-    color: #6b7280;
-    margin-bottom: 3px;
-  }
-  .fin-header-meta-cell .val {
-    font-size: 12px;
-    font-weight: 600;
-    color: #14532d;
-  }
+  .fin-header-meta-cell .lbl { font-size: 9px; text-transform: uppercase; letter-spacing: 1.5px; color: #6b7280; margin-bottom: 3px; }
+  .fin-header-meta-cell .val { font-size: 12px; font-weight: 600; color: #14532d; }
 
-  /* ── SECTIONS ── */
-  .fin-section {
-    padding: 22px 48px;
-    border-bottom: 1px solid #e5e7eb;
-  }
+  /* ── Sections ── */
+  .fin-section { padding: 22px 48px; border-bottom: 1px solid #e5e7eb; }
   .fin-section-heading {
-    display: flex;
-    align-items: center;
-    margin: 0 0 14px;
-    padding-bottom: 8px;
-    border-bottom: 2px solid #16a34a;
+    display: flex; align-items: center;
+    margin: 0 0 14px; padding-bottom: 8px; border-bottom: 2px solid #16a34a;
   }
   .fin-section-heading h3 {
-    font-size: 13px;
-    font-weight: 700;
-    color: #14532d;
-    margin: 0;
-    text-transform: uppercase;
-    letter-spacing: 0.8px;
+    font-size: 13px; font-weight: 700; color: #14532d;
+    margin: 0; text-transform: uppercase; letter-spacing: 0.8px;
   }
 
-  /* ── TABLES ── */
-  .fin-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 12px;
-    margin-bottom: 16px;
-  }
+  /* ── Tables ── */
+  .fin-table { width: 100%; border-collapse: collapse; font-size: 11.5px; margin-bottom: 16px; }
   .fin-table:last-child { margin-bottom: 0; }
   .fin-table thead tr { background: #166534; }
   .fin-table thead th {
-    padding: 9px 12px;
-    text-align: left;
-    font-size: 10px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 1px;
-    color: #fff;
+    padding: 7px 10px; text-align: center; font-size: 10px;
+    font-weight: 600; text-transform: uppercase; letter-spacing: 1px; color: #fff;
   }
-  .fin-table thead th:last-child { text-align: right; }
+  .fin-table thead th:first-of-type { text-align: left; }
+  .fin-table thead th.fin-num-col {
+    width: 36px; text-align: center; padding: 7px 6px;
+    color: rgba(255,255,255,0.65); font-size: 9px; letter-spacing: 0.5px;
+  }
   .fin-table tbody tr:nth-child(odd)  { background: #f0fdf4; }
   .fin-table tbody tr:nth-child(even) { background: #fff; }
   .fin-table tbody td {
-    padding: 8px 12px;
-    border-bottom: 1px solid #d1fae5;
-    color: #1a1a1a;
-    vertical-align: middle;
+    padding: 4px 10px; border-bottom: 1px solid #d1fae5;
+    color: #1a1a1a; vertical-align: middle; text-align: center; line-height: 1.35;
   }
-  .fin-table tbody td:first-child { font-weight: 500; }
-  .fin-table tbody td:last-child  { text-align: right; font-weight: 600; color: #166534; }
+  .fin-table tbody td:first-child { font-weight: 500; text-align: left; }
+  .fin-table tbody td.fin-num-col {
+    text-align: center; font-size: 10px; color: #9ca3af;
+    font-weight: 500; padding: 4px 4px; width: 36px;
+    border-right: 1px solid #e9f5ee;
+  }
+  .fin-table tfoot tr { border-top: 2px solid #16a34a; }
   .fin-table tfoot td {
-    padding: 9px 12px;
-    background: #14532d;
-    font-weight: 700;
-    font-size: 12px;
-    color: #fff;
+    padding: 5px 10px; background: #f0fdf4;
+    font-weight: 700; font-size: 11.5px; color: #14532d;
+    border-bottom: none; text-align: center;
   }
-  .fin-table tfoot td:last-child { text-align: right; }
-
-  /* red-right for negative/expense tables */
+  .fin-table tfoot td:first-child { text-align: left; }
+  .fin-table tfoot td.fin-num-col {
+    background: #f0fdf4; border-right: 1px solid #d1fae5; text-align: center;
+  }
+  .fin-table tfoot td.fin-total-amount { color: #166534; font-size: 12.5px; letter-spacing: 0.2px; }
+  .fin-table.no-ra tbody td:last-child { color: #1a1a1a; font-weight: 400; }
+  .fin-table.no-ra tbody td { text-align: center; }
+  .fin-table.no-ra tbody td:first-child { text-align: left; }
   .fin-table.red-ra tbody td:last-child { color: #991b1b; }
-  .fin-table.no-ra tbody td:last-child  { text-align: left; color: #1a1a1a; font-weight: 400; }
-  .fin-table.no-ra thead th:last-child  { text-align: left; }
-  .fin-table.no-ra tfoot td:last-child  { text-align: left; }
 
-  /* ── TWO-COLUMN GRID ── */
-  .fin-grid-2 {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 16px;
-  }
+  /* ── Layout ── */
+  .fin-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
   .fin-table-box-title {
-    font-size: 10px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 1px;
-    color: #166534;
-    margin-bottom: 6px;
-    padding-bottom: 5px;
-    border-bottom: 1px solid #bbf7d0;
+    font-size: 10px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 1px; color: #166534; margin-bottom: 6px;
+    padding-bottom: 5px; border-bottom: 1px solid #bbf7d0;
   }
 
-  /* ── INSIGHT / RECOMMENDATION BOXES ── */
+  /* ── Insight / compliance boxes ── */
   .fin-insight-box {
-    padding: 14px 18px;
-    border-radius: 6px;
-    border-left: 4px solid #2563eb;
-    background: #eff6ff;
-    margin-bottom: 10px;
+    padding: 14px 18px; border-radius: 6px;
+    border-left: 4px solid #2563eb; background: #eff6ff; margin-bottom: 10px;
   }
-  .fin-insight-box.amber {
-    border-left-color: #d97706;
-    background: #fffbeb;
-  }
+  .fin-insight-box.amber { border-left-color: #d97706; background: #fffbeb; }
+  .fin-insight-box.green { border-left-color: #16a34a; background: #f0fdf4; }
+  .fin-insight-box.red   { border-left-color: #dc2626; background: #fff5f5; }
   .fin-insight-box-title {
-    font-size: 11px;
-    font-weight: 700;
-    color: #1e3a8a;
-    text-transform: uppercase;
-    letter-spacing: 0.8px;
-    margin-bottom: 8px;
+    font-size: 11px; font-weight: 700; color: #1e3a8a;
+    text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 8px;
   }
   .fin-insight-box.amber .fin-insight-box-title { color: #78350f; }
+  .fin-insight-box.green .fin-insight-box-title { color: #14532d; }
+  .fin-insight-box.red   .fin-insight-box-title { color: #991b1b; }
   .fin-insight-list { margin: 0; padding-left: 16px; }
-  .fin-insight-list li {
-    font-size: 11px;
-    color: #1e40af;
-    margin-bottom: 4px;
-    line-height: 1.5;
-  }
+  .fin-insight-list li { font-size: 11px; color: #1e40af; margin-bottom: 4px; line-height: 1.5; }
   .fin-insight-box.amber .fin-insight-list li { color: #92400e; }
+  .fin-insight-box.green .fin-insight-list li { color: #166534; }
+  .fin-insight-box.red   .fin-insight-list li { color: #991b1b; }
 
-  /* ── COMPLIANCE CHECKLIST ── */
-  .fin-compliance-list { margin: 0; padding: 0; list-style: none; }
-  .fin-compliance-list li {
-    font-size: 11px;
-    color: #166534;
-    padding: 5px 0;
-    border-bottom: 1px solid #d1fae5;
-    display: flex;
-    align-items: center;
-    gap: 8px;
+  /* ── Summary KPI row ── */
+  .fin-kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
+  .fin-kpi-card {
+    border: 1px solid #d1fae5; border-radius: 8px; padding: 14px 16px;
+    background: #f0fdf4; text-align: center;
   }
-  .fin-compliance-list li:last-child { border-bottom: none; }
-  .fin-compliance-check {
-    display: inline-block;
-    width: 14px;
-    height: 14px;
-    background: #16a34a;
-    border-radius: 50%;
-    color: #fff;
-    font-size: 9px;
-    text-align: center;
-    line-height: 14px;
-    flex-shrink: 0;
-  }
+  .fin-kpi-card .kpi-label { font-size: 9px; text-transform: uppercase; letter-spacing: 1.5px; color: #6b7280; margin-bottom: 4px; }
+  .fin-kpi-card .kpi-value { font-size: 18px; font-weight: 700; color: #14532d; line-height: 1.2; }
+  .fin-kpi-card .kpi-sub   { font-size: 10px; color: #6b7280; margin-top: 2px; }
+  .fin-kpi-card.red   { background: #fff5f5; border-color: #fecaca; }
+  .fin-kpi-card.red   .kpi-value { color: #991b1b; }
+  .fin-kpi-card.amber { background: #fffbeb; border-color: #fde68a; }
+  .fin-kpi-card.amber .kpi-value { color: #92400e; }
+  .fin-kpi-card.blue  { background: #eff6ff; border-color: #bfdbfe; }
+  .fin-kpi-card.blue  .kpi-value { color: #1e40af; }
 
-  /* ── SIGNATURE + FOOTER BLOCK ── */
-  .fin-signature-footer-block {
-    page-break-inside: avoid;
-    break-inside: avoid;
-  }
+  /* ── Badge ── */
+  .fin-badge { display: inline-block; padding: 2px 8px; border-radius: 9999px; font-size: 10px; font-weight: 700; }
+  .fin-badge-green  { background: #dcfce7; color: #166534; }
+  .fin-badge-yellow { background: #fef9c3; color: #854d0e; }
+  .fin-badge-red    { background: #fee2e2; color: #991b1b; }
+  .fin-badge-blue   { background: #dbeafe; color: #1e40af; }
+
+  /* ── Signature / footer ── */
+  .fin-signature-footer-block { page-break-inside: avoid; break-inside: avoid; }
   .fin-signature-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 32px;
-    padding: 28px 48px 24px;
-    border-top: 1px solid #e5e7eb;
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 32px; padding: 28px 48px 24px; border-top: 1px solid #e5e7eb;
   }
   .fin-signature-box {
-    border: 1px solid #d1fae5;
-    border-radius: 8px;
-    padding: 20px 24px 16px;
-    background: #f9fffe;
+    border: 1px solid #d1fae5; border-radius: 8px;
+    padding: 20px 24px 16px; background: #f9fffe;
   }
   .fin-signature-box-title {
-    font-size: 11px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 1.5px;
-    color: #14532d;
-    text-align: center;
-    margin-bottom: 28px;
-    padding-bottom: 8px;
-    border-bottom: 1px solid #bbf7d0;
+    font-size: 11px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 1.5px; color: #14532d; text-align: center;
+    margin-bottom: 28px; padding-bottom: 8px; border-bottom: 1px solid #bbf7d0;
   }
   .fin-signature-line {
-    border: none;
-    border-bottom: 1.5px solid #374151;
-    width: 100%;
-    margin-bottom: 8px;
-    height: 28px;
-    display: block;
+    border: none; border-bottom: 1.5px solid #374151;
+    width: 100%; margin-bottom: 8px; height: 28px; display: block;
   }
-  .fin-signature-label {
-    font-size: 10px;
-    color: #6b7280;
-    font-weight: 500;
-    text-align: center;
-  }
-  .fin-signature-role {
-    font-size: 10px;
-    color: #374151;
-    font-weight: 600;
-    text-align: center;
-    margin-top: 6px;
-  }
-  .fin-signature-date-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-top: 14px;
-  }
-  .fin-signature-date-label {
-    font-size: 10px;
-    color: #6b7280;
-    font-weight: 500;
-    white-space: nowrap;
-  }
-  .fin-signature-date-line {
-    flex: 1;
-    border: none;
-    border-bottom: 1.5px solid #374151;
-    height: 18px;
-    display: block;
-  }
-
-  /* ── FOOTER ── */
-  .fin-footer {
-    background: #14532d;
-    color: rgba(255,255,255,0.65);
-    padding: 14px 48px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    font-size: 10px;
-  }
-  .fin-footer strong { color: #fff; }
+  .fin-signature-label { font-size: 10px; color: #6b7280; font-weight: 500; text-align: center; }
+  .fin-signature-role  { font-size: 10px; color: #374151; font-weight: 600; text-align: center; margin-top: 6px; }
+  .fin-signature-date-row { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
+  .fin-signature-date-label { font-size: 10px; color: #6b7280; font-weight: 500; white-space: nowrap; }
+  .fin-signature-date-line  { flex: 1; border: none; border-bottom: 1.5px solid #374151; height: 18px; display: block; }
 `;
 
 /* ─────────────────────────────────────────────
-   COMPONENT
+   REPORT TYPE OPTIONS
+───────────────────────────────────────────── */
+const REPORT_TYPES = [
+  { value: 'expense',          label: 'Expense Report' },
+  { value: 'account_balances', label: 'Account Balances Report' },
+];
+
+/* ─────────────────────────────────────────────
+   HELPER – STATUS BADGE HTML
+───────────────────────────────────────────── */
+const statusBadgeHtml = (status) => {
+  const map = {
+    PAID:         'fin-badge-green',
+    PENDING:      'fin-badge-yellow',
+    OVERDUE:      'fin-badge-red',
+    PARTIAL:      'fin-badge-blue',
+    PARTIAL_PAID: 'fin-badge-blue',
+  };
+  const cls = map[status] || 'fin-badge-yellow';
+  return `<span class="fin-badge ${cls}">${status}</span>`;
+};
+
+/* ─────────────────────────────────────────────
+   MAIN COMPONENT
 ───────────────────────────────────────────── */
 const FinancialReportPage = () => {
   const { token, user } = useAuth();
-
-  const [loading,    setLoading]    = useState(false);
-  const [reportData, setReportData] = useState(null);
-  const [error,      setError]      = useState('');
-  const [success,    setSuccess]    = useState('');
-  const [generating, setGenerating] = useState(false);
+  const [loading,      setLoading]      = useState(false);
+  const [reportData,   setReportData]   = useState(null);
+  const [error,        setError]        = useState('');
+  const [generating,   setGenerating]   = useState(false);
+  const [reportType,   setReportType]   = useState('');
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [dateError,    setDateError]    = useState('');
   const reportRef = useRef(null);
 
-  const [startDate,    setStartDate]    = useState('');
-  const [endDate,      setEndDate]      = useState('');
-  const [quickFilter,  setQuickFilter]  = useState('THIS_MONTH');
-
-  const [expandedSections, setExpandedSections] = useState({
-    profitLoss: true,
-    cashFlow:   true,
-    receivables: true,
-    payables:    true,
+  const nowISO = new Date().toISOString().slice(0, 16);
+  const [dateRange, setDateRange] = useState({
+    startDate: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 16),
+    endDate:   new Date().toISOString().slice(0, 16),
   });
 
-  useEffect(() => { applyQuickFilter('THIS_MONTH'); }, []);
-
-  /* ── quick filter ── */
-  const applyQuickFilter = (filter) => {
-    const now = new Date();
-    let start, end;
-    switch (filter) {
-      case 'THIS_MONTH':
-        start = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split('T')[0];
-        end   = new Date().toISOString().split('T')[0];
-        break;
-      case 'LAST_MONTH':
-        start = new Date(now.getFullYear(), now.getMonth() - 1, 1).toISOString().split('T')[0];
-        end   = new Date(now.getFullYear(), now.getMonth(), 0).toISOString().split('T')[0];
-        break;
-      case 'THIS_QUARTER':
-        const q = Math.floor(now.getMonth() / 3);
-        start = new Date(now.getFullYear(), q * 3, 1).toISOString().split('T')[0];
-        end   = new Date().toISOString().split('T')[0];
-        break;
-      case 'THIS_YEAR':
-        start = new Date(now.getFullYear(), 0, 1).toISOString().split('T')[0];
-        end   = new Date().toISOString().split('T')[0];
-        break;
-      default: return;
-    }
-    setStartDate(start); setEndDate(end); setQuickFilter(filter);
+  /* ── date validation ── */
+  const validateDates = (start, end) => {
+    const now = new Date(), s = new Date(start), e = new Date(end);
+    if (s > now) return 'Start date cannot be in the future.';
+    if (e > now) return 'End date cannot be in the future.';
+    if (s >= e)  return 'Start date must be before end date.';
+    if ((e - s) / (1000 * 60 * 60 * 24) > 730) return 'Date range cannot exceed 2 years.';
+    return '';
   };
 
-  /* ── helpers ── */
+  const handleStartDateChange = (val) => {
+    const r = { ...dateRange, startDate: val };
+    setDateRange(r);
+    setDateError(validateDates(val, r.endDate));
+  };
+  const handleEndDateChange = (val) => {
+    const r = { ...dateRange, endDate: val };
+    setDateRange(r);
+    setDateError(validateDates(r.startDate, val));
+  };
+
+  /* ── number / date helpers ── */
   const safeNum  = (v) => { const n = parseFloat(v); return isNaN(n) || !isFinite(n) ? 0 : n; };
   const fmtC     = (v) => new Intl.NumberFormat('en-RW', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(safeNum(v));
   const fmtDate  = (s) => s ? new Date(s).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) : 'N/A';
   const fmtDateS = (s) => s ? new Date(s).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : 'N/A';
   const fmtDT    = (s) => s ? new Date(s).toLocaleString('en-US', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'N/A';
-  const pct      = (n, d) => { const nd = safeNum(d); return nd === 0 ? '0.0' : (safeNum(n) / nd * 100).toFixed(1); };
-  const clean    = (s) => (s || '').replace(/[✅📊💰⚠️💡📉📋📝✓✗]/g, '').trim();
 
-  /* ── fetch ── */
-  const loadReport = async () => {
-    if (!startDate || !endDate) { setError('Please select start and end dates'); return; }
+  /* ── AR / AP aggregations ── */
+  const buildARStats = (allAR) => ({
+    totalOutstanding: allAR.filter(r => r.status !== 'PAID').reduce((s, r) => s + safeNum(r.balanceDue), 0),
+    totalOverdue:     allAR.filter(r => r.status === 'OVERDUE').reduce((s, r) => s + safeNum(r.balanceDue), 0),
+    totalAll:         allAR.reduce((s, r) => s + safeNum(r.totalAmountDue), 0),
+    totalCollected:   allAR.reduce((s, r) => s + safeNum(r.amountPaid), 0),
+    pendingCount:     allAR.filter(r => ['PENDING', 'PARTIAL'].includes(r.status)).length,
+    overdueCount:     allAR.filter(r => r.status === 'OVERDUE').length,
+    paidCount:        allAR.filter(r => r.status === 'PAID').length,
+    totalCount:       allAR.length,
+  });
+
+  const buildAPStats = (allAP) => ({
+    totalOutstanding: allAP.filter(p => p.status !== 'PAID').reduce((s, p) => s + safeNum(p.balanceDue), 0),
+    totalOverdue:     allAP.filter(p => p.status === 'OVERDUE').reduce((s, p) => s + safeNum(p.balanceDue), 0),
+    totalAll:         allAP.reduce((s, p) => s + safeNum(p.totalAmountDue), 0),
+    totalPaid:        allAP.reduce((s, p) => s + safeNum(p.amountPaid), 0),
+    pendingCount:     allAP.filter(p => ['PENDING', 'PARTIAL_PAID'].includes(p.status)).length,
+    overdueCount:     allAP.filter(p => p.status === 'OVERDUE').length,
+    paidCount:        allAP.filter(p => p.status === 'PAID').length,
+    totalCount:       allAP.length,
+  });
+
+  /* ── fetch report data ── */
+  const fetchReport = async () => {
+    if (!reportType) { setError('Please select a report type before generating.'); return; }
+    const dvErr = validateDates(dateRange.startDate, dateRange.endDate);
+    if (dvErr) { setError(dvErr); return; }
+
     setLoading(true); setError('');
     try {
-      const s = new Date(startDate).toISOString();
-      const e = new Date(endDate + 'T23:59:59').toISOString();
-      const [cashFlowData, profitLossData, receivablesData, payablesData] = await Promise.all([
-        orderApiService.getCashFlowStatement(token, s, e),
-        orderApiService.getProfitLossStatement(token, s, e),
-        orderApiService.getAllAccountsReceivable(token),
-        orderApiService.getAllAccountsPayable(token),
-      ]);
-      const inRange = (arr) => arr.filter(x => {
-        const d = new Date(x.createdAt);
-        return d >= new Date(startDate) && d <= new Date(endDate + 'T23:59:59');
-      });
-      setReportData({
-        cashFlow:       cashFlowData,
-        profitLoss:     profitLossData,
-        receivables:    inRange(receivablesData),
-        payables:       inRange(payablesData),
-        allReceivables: receivablesData,
-        allPayables:    payablesData,
-        generatedAt:    new Date().toISOString(),
-        generatedBy:    `${user.firstName} ${user.lastName}`,
-        periodStart:    startDate,
-        periodEnd:      endDate,
-      });
-      setSuccess('Financial report generated successfully!');
-      setTimeout(() => setSuccess(''), 3000);
+      const s = new Date(dateRange.startDate);
+      const e = new Date(dateRange.endDate);
+
+      if (reportType === 'expense') {
+        // ── EXPENSE REPORT: fetch only expense data ──────────────────────
+        // getExpenses must exist on orderApiService (or a dedicated expenseApiService)
+        const expensesRaw = await orderApiService.getExpenses(
+          token,
+          s.toISOString(),
+          e.toISOString()
+        );
+
+        // Normalise: backend may return an array or a wrapper object
+        const expenses = Array.isArray(expensesRaw)
+          ? expensesRaw
+          : (expensesRaw?.expenses ?? expensesRaw?.content ?? []);
+
+        setReportData({
+          reportType,
+          reportGeneratedAt: new Date().toISOString(),
+          generatedBy:       `${user.firstName} ${user.lastName}`,
+          dateRangeStart:    s.toISOString(),
+          dateRangeEnd:      e.toISOString(),
+          expenses,           // ← real expense rows
+        });
+
+      } else {
+        // ── ACCOUNT BALANCES REPORT: fetch AR + AP ───────────────────────
+        const [arR, apR] = await Promise.all([
+          orderApiService.getAllAccountsReceivable(token),
+          orderApiService.getAllAccountsPayable(token),
+        ]);
+
+        const safe    = (r) => (Array.isArray(r) ? r : []);
+        const allAR   = safe(arR);
+        const allAP   = safe(apR);
+        const inRange = (arr) => arr.filter(x => {
+          const d = new Date(x.createdAt);
+          return d >= s && d <= e;
+        });
+
+        setReportData({
+          reportType,
+          reportGeneratedAt: new Date().toISOString(),
+          generatedBy:       `${user.firstName} ${user.lastName}`,
+          dateRangeStart:    s.toISOString(),
+          dateRangeEnd:      e.toISOString(),
+          receivables:       inRange(allAR),
+          payables:          inRange(allAP),
+          allReceivables:    allAR,
+          allPayables:       allAP,
+          arStats:           buildARStats(allAR),
+          apStats:           buildAPStats(allAP),
+        });
+      }
     } catch (err) {
-      setError(err.message || 'Failed to load financial report');
+      setError('Failed to generate report: ' + (err.message || 'Unknown error'));
     } finally { setLoading(false); }
   };
 
@@ -425,168 +349,382 @@ const FinancialReportPage = () => {
     if (!reportData || !reportRef.current) return;
     setGenerating(true);
     try {
+      const label = REPORT_TYPES.find(r => r.value === reportType)?.label || 'Report';
       await html2pdf().set({
-        margin: [0, 0, 0, 0],
-        filename: `Financial_Report_${reportData.periodStart}_to_${reportData.periodEnd}.pdf`,
-        image: { type: 'jpeg', quality: 0.98 },
+        margin:      [0, 0, 0, 0],
+        filename:    `Financial_${label.replace(/\s+/g, '_')}_${new Date().toISOString().slice(0, 10)}.pdf`,
+        image:       { type: 'jpeg', quality: 0.98 },
         html2canvas: { scale: 2, useCORS: true, logging: false },
-        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait', compress: true },
-        pagebreak: { mode: ['css', 'legacy'], avoid: ['.fin-section', 'table', '.fin-signature-footer-block'] },
+        jsPDF:       { unit: 'mm', format: 'a4', orientation: 'portrait', compress: true },
+        pagebreak:   { mode: ['css', 'legacy'], avoid: ['.fin-section', 'table', '.fin-signature-footer-block'] },
       }).from(reportRef.current).save();
     } catch (err) {
       setError('PDF export failed: ' + (err.message || 'Unknown error'));
     } finally { setGenerating(false); }
   };
 
-  const toggleSection = (s) => setExpandedSections(p => ({ ...p, [s]: !p[s] }));
-
   /* ── render helpers ── */
   const SectionHead = ({ title }) => (
     <div className="fin-section-heading"><h3>{title}</h3></div>
   );
 
-  const T = ({ title, cols, rows, foot, noRA, redRA, content }) => {
-    // If raw JSX content is passed, just render it directly
-    if (content) return <div>{content}</div>;
-    // Guard against undefined cols/rows
-    const safeCols = cols || [];
-    const safeRows = rows || [];
-    return (
-      <div>
-        {title && <div className="fin-table-box-title">{title}</div>}
-        <table className={`fin-table${noRA ? ' no-ra' : ''}${redRA ? ' red-ra' : ''}`}>
-          <thead><tr>{safeCols.map((c, i) => <th key={i}>{c}</th>)}</tr></thead>
-          <tbody>
-            {safeRows.map((row, ri) => (
-              <tr key={ri}>{(Array.isArray(row) ? row : []).map((cell, ci) => <td key={ci}>{cell}</td>)}</tr>
-            ))}
-          </tbody>
-          {foot && <tfoot><tr>{foot.map((c, i) => <td key={i}>{c}</td>)}</tr></tfoot>}
-        </table>
-      </div>
-    );
-  };
-
-  const Grid2 = ({ left, right }) => (
-    <div className="fin-grid-2">
-      <T {...left} />
-      <T {...right} />
+  const T = ({ title, cols = [], rows = [], foot, noRA, redRA }) => (
+    <div>
+      {title && <div className="fin-table-box-title">{title}</div>}
+      <table className={[
+        'fin-table',
+        noRA  ? 'no-ra'  : '',
+        redRA ? 'red-ra' : '',
+      ].filter(Boolean).join(' ')}>
+        <thead>
+          <tr>
+            <th className="fin-num-col">#</th>
+            {cols.map((c, i) => <th key={i}>{c}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.length === 0 ? (
+            <tr>
+              <td className="fin-num-col" />
+              <td colSpan={cols.length} style={{ textAlign: 'center', color: '#6b7280', padding: '16px' }}>
+                No records found in this period
+              </td>
+            </tr>
+          ) : (
+            rows.map((row, ri) => (
+              <tr key={ri}>
+                <td className="fin-num-col">{ri + 1}</td>
+                {(Array.isArray(row) ? row : []).map((cell, ci) => (
+                  <td key={ci} dangerouslySetInnerHTML={typeof cell === 'string' && cell.startsWith('<span') ? { __html: cell } : undefined}>
+                    {typeof cell === 'string' && cell.startsWith('<span') ? undefined : cell}
+                  </td>
+                ))}
+              </tr>
+            ))
+          )}
+        </tbody>
+        {foot && (
+          <tfoot>
+            <tr>
+              <td className="fin-num-col" />
+              {foot.map((c, i) => (
+                <td key={i} className={typeof c === 'string' && c.includes('RWF') ? 'fin-total-amount' : ''}>
+                  {c}
+                </td>
+              ))}
+            </tr>
+          </tfoot>
+        )}
+      </table>
     </div>
   );
 
+  /* ── section counter ── */
   let n = 0;
-  const N = () => { n++; return n; };
+  const N = () => { ++n; return n; };
 
-  /* ── derived values ── */
-  const d = reportData;
-  const totalOutstandingAR  = d ? d.allReceivables.filter(r => r.status !== 'PAID').reduce((s, r) => s + safeNum(r.balanceDue), 0) : 0;
-  const totalOverdueAR      = d ? d.allReceivables.filter(r => r.status === 'OVERDUE').reduce((s, r) => s + safeNum(r.balanceDue), 0) : 0;
-  const totalAllAR          = d ? d.allReceivables.reduce((s, r) => s + safeNum(r.totalAmountDue), 0) : 0;
-  const totalOutstandingAP  = d ? d.allPayables.filter(p => p.status !== 'PAID').reduce((s, p) => s + safeNum(p.balanceDue), 0) : 0;
-  const totalOverdueAP      = d ? d.allPayables.filter(p => p.status === 'OVERDUE').reduce((s, p) => s + safeNum(p.balanceDue), 0) : 0;
-  const totalAllAP          = d ? d.allPayables.reduce((s, p) => s + safeNum(p.totalAmountDue), 0) : 0;
+  /* ── derived totals ── */
+  const arStats  = reportData?.arStats  || {};
+  const apStats  = reportData?.apStats  || {};
 
-  /* ── RENDER ── */
+  /* ── REPORT BODY ── */
+  const renderReportContent = () => {
+    if (!reportData) return null;
+    n = 0;
+    const d = reportData;
+
+    /* ════════════════════════════════════════════
+       EXPENSE REPORT  — uses d.expenses (real data)
+    ════════════════════════════════════════════ */
+    if (d.reportType === 'expense') {
+      const expenses = d.expenses || [];
+
+      // Group by category for summary
+      const byCategory = expenses.reduce((acc, exp) => {
+        const cat = exp.category || 'UNCATEGORIZED';
+        if (!acc[cat]) acc[cat] = 0;
+        acc[cat] += safeNum(exp.amount);
+        return acc;
+      }, {});
+
+      const totalExpenses = expenses.reduce((s, e) => s + safeNum(e.amount), 0);
+
+      return (
+        <>
+          {/* ── Detailed Expense Ledger ── */}
+          <div className="fin-section">
+            <SectionHead title={`${N()}. Expense in Selected Period`} />
+            <T
+              noRA
+              cols={[
+                'Expense #',
+                'Date',
+                'Category',
+                'Description',
+                'Supplier',
+                'Payment Method',
+                'Amount (RWF)',
+              ]}
+              rows={
+                expenses
+                  .slice()
+                  .sort((a, b) => new Date(b.expenseDate || b.createdAt) - new Date(a.expenseDate || a.createdAt))
+                  .map(exp => [
+                    exp.expenseNumber || '—',
+                    fmtDateS(exp.expenseDate || exp.createdAt),
+                    (exp.category || '—').replace(/_/g, ' '),
+                    exp.description || '—',
+                    exp.supplierName || '—',
+                    (exp.paymentMethod || '—').replace(/_/g, ' '),
+                    `${fmtC(exp.amount)} RWF`,
+                  ])
+              }
+              foot={[
+                '', '', '', '', '', 'Total',
+                `${fmtC(totalExpenses)} RWF`,
+              ]}
+            />
+          </div>
+        </>
+      );
+    }
+
+    /* ════════════════════════════════════════════
+       ACCOUNT BALANCES REPORT
+    ════════════════════════════════════════════ */
+    if (d.reportType === 'account_balances') {
+      const periodAR = d.receivables || [];
+      const periodAP = d.payables    || [];
+
+      const arPeriodTotalDue  = periodAR.reduce((s, r) => s + safeNum(r.totalAmountDue), 0);
+      const arPeriodTotalPaid = periodAR.reduce((s, r) => s + safeNum(r.amountPaid), 0);
+      const arPeriodTotalBal  = periodAR.reduce((s, r) => s + safeNum(r.balanceDue), 0);
+
+      const apPeriodTotalDue  = periodAP.reduce((s, p) => s + safeNum(p.totalAmountDue), 0);
+      const apPeriodTotalPaid = periodAP.reduce((s, p) => s + safeNum(p.amountPaid), 0);
+      const apPeriodTotalBal  = periodAP.reduce((s, p) => s + safeNum(p.balanceDue), 0);
+
+      return (
+        <>
+          {/* ── Accounts Receivable in Period ── */}
+          <div className="fin-section">
+            <SectionHead title={`${N()}. Accounts Receivable in Selected Period`} />
+            <T
+              noRA
+              cols={['Account #', 'Customer', 'Total Due (RWF)', 'Amount Paid (RWF)', 'Balance Due (RWF)', 'Due Date', 'Status']}
+              rows={
+                periodAR
+                  .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+                  .map(r => [
+                    r.accountNumber || '—',
+                    r.customerName  || '—',
+                    `${fmtC(r.totalAmountDue)} RWF`,
+                    `${fmtC(r.amountPaid)} RWF`,
+                    `${fmtC(r.balanceDue)} RWF`,
+                    fmtDateS(r.dueDate),
+                    statusBadgeHtml(r.status),
+                  ])
+              }
+              foot={[
+                'Total', '',
+                `${fmtC(arPeriodTotalDue)} RWF`,
+                `${fmtC(arPeriodTotalPaid)} RWF`,
+                `${fmtC(arPeriodTotalBal)} RWF`,
+                '', '',
+              ]}
+            />
+          </div>
+
+          {/* ── Accounts Payable in Period ── */}
+          <div className="fin-section">
+            <SectionHead title={`${N()}. Accounts Payable in Selected Period`} />
+            <T
+              noRA
+              cols={['Account #', 'Vendor', 'Total Due (RWF)', 'Amount Paid (RWF)', 'Balance Due (RWF)', 'Due Date', 'Status']}
+              rows={
+                periodAP
+                  .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+                  .map(p => [
+                    p.accountNumber || '—',
+                    p.vendorName    || '—',
+                    `${fmtC(p.totalAmountDue)} RWF`,
+                    `${fmtC(p.amountPaid)} RWF`,
+                    `${fmtC(p.balanceDue)} RWF`,
+                    fmtDateS(p.dueDate),
+                    statusBadgeHtml(p.status),
+                  ])
+              }
+              foot={[
+                'Total', '',
+                `${fmtC(apPeriodTotalDue)} RWF`,
+                `${fmtC(apPeriodTotalPaid)} RWF`,
+                `${fmtC(apPeriodTotalBal)} RWF`,
+                '', '',
+              ]}
+            />
+          </div>
+        </>
+      );
+    }
+
+    return null;
+  };
+
+  /* ═══════════════════════════════════════════════════
+     UI RENDER
+  ═══════════════════════════════════════════════════ */
   return (
     <div className="space-y-6">
       <style>{PRINT_STYLE}</style>
 
-      {/* error / success */}
+      {/* Error banner */}
       {error && (
         <div className="p-4 bg-red-50 border border-red-200 text-red-700 rounded-lg flex items-start justify-between gap-2">
-          <span className="flex-1 break-words">{error}</span>
+          <div className="flex items-start gap-2">
+            <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
+            <span className="flex-1 break-words">{error}</span>
+          </div>
           <button onClick={() => setError('')}><X className="w-5 h-5" /></button>
         </div>
       )}
-      {success && (
-        <div className="p-4 bg-green-50 border border-green-200 text-green-700 rounded-lg flex items-center gap-2">
-          <CheckCircle className="w-5 h-5 flex-shrink-0" /><span>{success}</span>
-        </div>
-      )}
 
-      {/* Controls */}
+      {/* ── Controls Panel ── */}
       <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-        <div className="flex items-center gap-2 mb-4">
-          <Filter className="w-5 h-5 text-gray-500" />
-          <h3 className="text-lg font-semibold text-gray-800">Report Configuration</h3>
-        </div>
+        <h3 className="text-lg font-semibold text-gray-800 mb-4 flex items-center gap-2">
+          <BarChart3 className="w-5 h-5 text-green-600" />
+          Report Configuration
+        </h3>
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
 
-        {/* quick filters */}
-        <div className="flex flex-wrap gap-2 mb-4">
-          {[
-            { label: 'This Month',   value: 'THIS_MONTH' },
-            { label: 'Last Month',   value: 'LAST_MONTH' },
-            { label: 'This Quarter', value: 'THIS_QUARTER' },
-            { label: 'This Year',    value: 'THIS_YEAR' },
-          ].map(f => (
-            <button key={f.value} onClick={() => applyQuickFilter(f.value)}
-              className={`px-4 py-2 rounded-lg font-medium text-sm transition-colors ${
-                quickFilter === f.value
-                  ? 'bg-green-700 text-white'
-                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-              }`}>
-              {f.label}
-            </button>
-          ))}
-        </div>
+          {/* Report Type */}
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Report Type <span className="text-red-500">*</span>
+            </label>
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setDropdownOpen(v => !v)}
+                disabled={loading}
+                className={`w-full px-4 py-2 border rounded-lg bg-white text-left flex items-center justify-between
+                  focus:ring-2 focus:ring-green-500 outline-none disabled:opacity-50
+                  ${!reportType ? 'border-gray-300 text-gray-400' : 'border-gray-300 text-gray-800'}`}
+              >
+                <span className="text-sm truncate">
+                  {reportType ? REPORT_TYPES.find(r => r.value === reportType)?.label : 'Select Report Type'}
+                </span>
+                <ChevronDown className={`w-4 h-4 text-gray-500 flex-shrink-0 ml-2 transition-transform ${dropdownOpen ? 'rotate-180' : ''}`} />
+              </button>
+              {dropdownOpen && (
+                <div className="absolute z-20 mt-1 w-full bg-white border border-gray-200 rounded-lg shadow-lg overflow-hidden">
+                  {REPORT_TYPES.map(rt => (
+                    <button
+                      key={rt.value}
+                      type="button"
+                      onClick={() => { setReportType(rt.value); setDropdownOpen(false); setReportData(null); }}
+                      className={`w-full text-left px-4 py-3 text-sm hover:bg-green-50 transition-colors border-b border-gray-100 last:border-0
+                        ${reportType === rt.value ? 'bg-green-50 text-green-800 font-medium' : 'text-gray-700'}`}
+                    >
+                      <div className="font-medium">{rt.label}</div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {/* Start Date */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">Start Date</label>
-            <input type="date" value={startDate} disabled={loading}
-              onChange={e => { setStartDate(e.target.value); setQuickFilter('CUSTOM'); }}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none" />
+            <label className="block text-sm font-medium text-gray-700 mb-2 flex items-center gap-1">
+              <Calendar className="w-3.5 h-3.5" /> Start Date
+            </label>
+            <input
+              type="datetime-local"
+              value={dateRange.startDate}
+              max={nowISO}
+              disabled={loading}
+              onChange={e => handleStartDateChange(e.target.value)}
+              className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-green-500 outline-none text-sm
+                ${dateError ? 'border-red-400 bg-red-50' : 'border-gray-300'}`}
+            />
           </div>
+
+          {/* End Date */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">End Date</label>
-            <input type="date" value={endDate} disabled={loading}
-              onChange={e => { setEndDate(e.target.value); setQuickFilter('CUSTOM'); }}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none" />
+            <label className="block text-sm font-medium text-gray-700 mb-2 flex items-center gap-1">
+              <Calendar className="w-3.5 h-3.5" /> End Date
+            </label>
+            <input
+              type="datetime-local"
+              value={dateRange.endDate}
+              max={nowISO}
+              disabled={loading}
+              onChange={e => handleEndDateChange(e.target.value)}
+              className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-green-500 outline-none text-sm
+                ${dateError ? 'border-red-400 bg-red-50' : 'border-gray-300'}`}
+            />
           </div>
+
+          {/* Action buttons */}
           <div className="flex items-end gap-2">
-            <button onClick={loadReport} disabled={loading || !startDate || !endDate}
-              className="flex-1 bg-green-700 hover:bg-green-800 text-white px-6 py-2 rounded-lg disabled:opacity-50 transition-all flex items-center justify-center gap-2 font-medium">
+            <button
+              onClick={fetchReport}
+              disabled={loading || !!dateError}
+              className="flex-1 bg-green-700 hover:bg-green-800 text-white px-6 py-2 rounded-lg disabled:opacity-50 transition-all flex items-center justify-center gap-2 font-medium text-sm shadow-sm"
+            >
               {loading
                 ? <><Loader className="w-5 h-5 animate-spin" /><span>Generating…</span></>
-                : <><FileText className="w-5 h-5" /><span>Generate Report</span></>}
+                : <><BarChart3 className="w-5 h-5" /><span>Generate</span></>}
             </button>
             {reportData && (
-              <button onClick={generatePDF} disabled={generating}
-                className="bg-green-600 hover:bg-green-700 text-white px-6 py-2 rounded-lg disabled:opacity-50 transition-all flex items-center justify-center gap-2 font-medium">
+              <button
+                onClick={generatePDF}
+                disabled={generating}
+                className="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg disabled:opacity-50 transition-all flex items-center justify-center gap-2 font-medium text-sm shadow-sm"
+                title="Export as PDF"
+              >
                 {generating ? <Loader className="w-5 h-5 animate-spin" /> : <><Download className="w-5 h-5" /><span>PDF</span></>}
               </button>
             )}
           </div>
         </div>
+
+        {dateError && (
+          <div className="mt-3 flex items-center gap-2 text-red-600 text-sm">
+            <AlertCircle className="w-4 h-4 flex-shrink-0" />
+            <span>{dateError}</span>
+          </div>
+        )}
       </div>
 
       {/* ══════════════════ PDF DOCUMENT ══════════════════ */}
-      {reportData && (() => { n = 0; return (
+      {reportData && (
         <div ref={reportRef} className="fin-pdf bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
 
-          {/* ── HEADER ── */}
+          {/* HEADER */}
           <div className="fin-header">
             <div className="fin-header-top">
               <div className="fin-header-logo">
-                <img src="/logo.png" alt="Madras Materials Logo" crossOrigin="anonymous" />
+                <img src="/logo.png" alt="Company Logo" crossOrigin="anonymous" />
               </div>
               <div className="fin-header-center">
-                <div className="fin-header-title">Financial Report</div>
-                <div className="fin-header-subtitle">P&amp;L · Cash Flow · Receivables · Payables</div>
+                <div className="fin-header-title">
+                  {REPORT_TYPES.find(r => r.value === reportData.reportType)?.label || 'Financial Report'}
+                </div>
               </div>
               <div className="fin-header-period">
                 <div className="fin-header-period-label">Report Period</div>
-                <div className="fin-header-period-value">{fmtDate(reportData.periodStart)}</div>
+                <div className="fin-header-period-value">{fmtDate(reportData.dateRangeStart)}</div>
                 <div className="fin-header-period-sep">—</div>
-                <div className="fin-header-period-value">{fmtDate(reportData.periodEnd)}</div>
+                <div className="fin-header-period-value">{fmtDate(reportData.dateRangeEnd)}</div>
               </div>
             </div>
             <div className="fin-header-meta">
               {[
-                { lbl: 'Period Start', val: fmtDate(reportData.periodStart) },
-                { lbl: 'Period End',   val: fmtDate(reportData.periodEnd) },
+                { lbl: 'Period Start', val: fmtDate(reportData.dateRangeStart) },
+                { lbl: 'Period End',   val: fmtDate(reportData.dateRangeEnd) },
                 { lbl: 'Generated By', val: reportData.generatedBy },
-                { lbl: 'Generated At', val: fmtDT(reportData.generatedAt) },
+                { lbl: 'Generated At', val: fmtDT(reportData.reportGeneratedAt) },
               ].map((c, i) => (
                 <div key={i} className="fin-header-meta-cell">
                   <div className="lbl">{c.lbl}</div>
@@ -596,259 +734,10 @@ const FinancialReportPage = () => {
             </div>
           </div>
 
-          {/* ── 1. EXECUTIVE SUMMARY ── */}
-          <div className="fin-section">
-            <SectionHead title={`${N()}. Executive Summary`} />
-            <Grid2
-              left={{
-                title: 'Financial Overview',
-                cols: ['Metric', 'Value'],
-                rows: [
-                  ['Total Revenue',       `${fmtC(d.profitLoss.revenue?.totalRevenue)} RWF`],
-                  ['Gross Profit',        `${fmtC(d.profitLoss.grossProfit)} RWF`],
-                  ['Net Profit',          `${d.profitLoss.netProfit >= 0 ? '+' : ''}${fmtC(d.profitLoss.netProfit)} RWF`],
-                  ['Gross Profit Margin', `${safeNum(d.profitLoss.grossProfitMargin).toFixed(1)}%`],
-                  ['Net Profit Margin',   `${safeNum(d.profitLoss.netProfitMargin).toFixed(1)}%`],
-                ],
-              }}
-              right={{
-                title: 'Cash & Working Capital',
-                cols: ['Metric', 'Value'],
-                rows: [
-                  ['Beginning Cash',         `${fmtC(d.cashFlow.beginningCashBalance)} RWF`],
-                  ['Net Cash Flow',           `${d.cashFlow.netCashFlow >= 0 ? '+' : ''}${fmtC(d.cashFlow.netCashFlow)} RWF`],
-                  ['Ending Cash Balance',     `${fmtC(d.cashFlow.endingCashBalance)} RWF`],
-                  ['Outstanding Receivables', `${fmtC(totalOutstandingAR)} RWF`],
-                  ['Outstanding Payables',    `${fmtC(totalOutstandingAP)} RWF`],
-                ],
-              }}
-            />
-          </div>
+          {/* REPORT BODY */}
+          {renderReportContent()}
 
-          {/* ── 2. PROFIT & LOSS ── */}
-          <div className="fin-section">
-            <SectionHead title={`${N()}. Profit & Loss Statement`} />
-            <Grid2
-              left={{
-                title: 'Revenue Breakdown',
-                cols: ['Source', 'Amount (RWF)'],
-                rows: [
-                  ['Custom Orders',  `${fmtC(d.profitLoss.revenue?.customOrderRevenue)} (${safeNum(d.profitLoss.revenue?.customOrderPercentage).toFixed(1)}%)`],
-                  ['Direct Sales',   `${fmtC(d.profitLoss.revenue?.directSalesRevenue)} (${safeNum(d.profitLoss.revenue?.directSalesPercentage).toFixed(1)}%)`],
-                  ['Online Orders',  `${fmtC(d.profitLoss.revenue?.onlineOrderRevenue)} (${safeNum(d.profitLoss.revenue?.onlineOrderPercentage).toFixed(1)}%)`],
-                ],
-                foot: ['Total Revenue', `${fmtC(d.profitLoss.revenue?.totalRevenue)} RWF`],
-              }}
-              right={{
-                title: 'Cost of Goods Sold',
-                cols: ['Item', 'Amount (RWF)'],
-                rows: [
-                  ['Raw Materials',        fmtC(d.profitLoss.costOfGoodsSold?.rawMaterialCosts)],
-                  ['Direct Labor',         fmtC(d.profitLoss.costOfGoodsSold?.directLaborCosts)],
-                  ['Production Overhead',  fmtC(d.profitLoss.costOfGoodsSold?.productionSupplies)],
-                ],
-                foot: ['Total COGS', `${fmtC(d.profitLoss.costOfGoodsSold?.totalCOGS)} RWF`],
-              }}
-            />
-            <div style={{ marginTop: 12 }}>
-              <Grid2
-                left={{
-                  title: 'Operating Expenses',
-                  cols: ['Category', 'Amount (RWF)'],
-                  rows: [
-                    ['Personnel',         fmtC(d.profitLoss.operatingExpenses?.totalPersonnelExpenses)],
-                    ['Administrative',    fmtC(d.profitLoss.operatingExpenses?.totalAdministrativeExpenses)],
-                    ['Selling & Marketing', fmtC(d.profitLoss.operatingExpenses?.totalSellingExpenses)],
-                    ['Other',             fmtC(d.profitLoss.operatingExpenses?.totalOtherExpenses)],
-                  ],
-                  foot: ['Total OpEx', `${fmtC(d.profitLoss.operatingExpenses?.totalOperatingExpenses)} RWF`],
-                }}
-                right={{
-                  title: 'Profitability Summary',
-                  cols: ['Metric', 'Value'],
-                  rows: [
-                    ['Total Revenue',     `${fmtC(d.profitLoss.revenue?.totalRevenue)} RWF`],
-                    ['Total COGS',        `${fmtC(d.profitLoss.costOfGoodsSold?.totalCOGS)} RWF`],
-                    ['Gross Profit',      `${fmtC(d.profitLoss.grossProfit)} RWF`],
-                    ['Total OpEx',        `${fmtC(d.profitLoss.operatingExpenses?.totalOperatingExpenses)} RWF`],
-                    ['Net Profit',        `${d.profitLoss.netProfit >= 0 ? '+' : ''}${fmtC(d.profitLoss.netProfit)} RWF`],
-                  ],
-                  foot: ['Net Margin', `${safeNum(d.profitLoss.netProfitMargin).toFixed(1)}%`],
-                }}
-              />
-            </div>
-          </div>
-
-          {/* ── 3. CASH FLOW ── */}
-          <div className="fin-section">
-            <SectionHead title={`${N()}. Cash Flow Statement`} />
-            <Grid2
-              left={{
-                title: 'Cash Inflows',
-                cols: ['Source', 'Amount (RWF)'],
-                rows: [
-                  ['Custom Orders',  fmtC(d.cashFlow.cashInflows?.cashFromOrders)],
-                  ['Direct Sales',   fmtC(d.cashFlow.cashInflows?.cashFromSales)],
-                  ['Online Orders',  fmtC(d.cashFlow.cashInflows?.cashFromClientOrders)],
-                ],
-                foot: ['Total Cash Inflow', `${fmtC(d.cashFlow.cashInflows?.totalCashInflow)} RWF`],
-              }}
-              right={{
-                title: 'Cash Outflows',
-                cols: ['Item', 'Amount (RWF)'],
-                rows: [
-                  ['Operating Expenses', fmtC(d.cashFlow.cashOutflows?.totalOperatingExpenses)],
-                  ['Supplier Payments',  fmtC(d.cashFlow.cashOutflows?.totalSupplierPayments)],
-                  ['Payroll',            fmtC(d.cashFlow.cashOutflows?.totalPayrollPayments)],
-                ],
-                foot: ['Total Cash Outflow', `${fmtC(d.cashFlow.cashOutflows?.totalCashOutflow)} RWF`],
-              }}
-            />
-            <div style={{ marginTop: 12 }}>
-              <T
-                title="Cash Position Summary"
-                cols={['Metric', 'Value']}
-                rows={[
-                  ['Beginning Cash Balance', `${fmtC(d.cashFlow.beginningCashBalance)} RWF`],
-                  ['Total Cash Inflow',      `${fmtC(d.cashFlow.cashInflows?.totalCashInflow)} RWF`],
-                  ['Total Cash Outflow',     `${fmtC(d.cashFlow.cashOutflows?.totalCashOutflow)} RWF`],
-                  ['Net Cash Flow',          `${d.cashFlow.netCashFlow >= 0 ? '+' : ''}${fmtC(d.cashFlow.netCashFlow)} RWF`],
-                ]}
-                foot={['Ending Cash Balance', `${fmtC(d.cashFlow.endingCashBalance)} RWF`]}
-              />
-            </div>
-          </div>
-
-          {/* ── 4. ACCOUNTS RECEIVABLE ── */}
-          <div className="fin-section">
-            <SectionHead title={`${N()}. Accounts Receivable`} />
-            <Grid2
-              left={{
-                title: 'Receivables Overview',
-                cols: ['Metric', 'Value'],
-                rows: [
-                  ['Total Receivables',    `${fmtC(totalAllAR)} RWF`],
-                  ['Outstanding',          `${fmtC(totalOutstandingAR)} RWF`],
-                  ['Overdue',              `${fmtC(totalOverdueAR)} RWF`],
-                  ['Overdue Accounts',     `${d.allReceivables.filter(r => r.status === 'OVERDUE').length}`],
-                ],
-                foot: ['Collection Rate', `${pct(totalAllAR - totalOutstandingAR, totalAllAR)}%`],
-              }}
-              right={{
-                title: 'AR Status Breakdown',
-                cols: ['Status', 'Count', 'Amount (RWF)'],
-                rows: [
-                  ['Paid',         d.allReceivables.filter(r => r.status === 'PAID').length,         fmtC(d.allReceivables.filter(r => r.status === 'PAID').reduce((s, r) => s + safeNum(r.totalAmountDue), 0))],
-                  ['Pending',      d.allReceivables.filter(r => r.status === 'PENDING').length,      fmtC(d.allReceivables.filter(r => r.status === 'PENDING').reduce((s, r) => s + safeNum(r.balanceDue), 0))],
-                  ['Partial Paid', d.allReceivables.filter(r => r.status === 'PARTIAL_PAID').length, fmtC(d.allReceivables.filter(r => r.status === 'PARTIAL_PAID').reduce((s, r) => s + safeNum(r.balanceDue), 0))],
-                  ['Overdue',      d.allReceivables.filter(r => r.status === 'OVERDUE').length,      fmtC(totalOverdueAR)],
-                ],
-                noRA: true,
-              }}
-            />
-            {/* Outstanding AR table */}
-            {d.allReceivables.filter(r => r.status !== 'PAID').length > 0 && (
-              <div style={{ marginTop: 12 }}>
-                <T
-                  title="Outstanding Receivables (Top 10)"
-                  noRA
-                  cols={['Account #', 'Customer', 'Balance (RWF)', 'Due Date', 'Status', 'Days Overdue']}
-                  rows={d.allReceivables
-                    .filter(r => r.status !== 'PAID')
-                    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
-                    .slice(0, 10)
-                    .map(r => [r.accountNumber, r.customerName, fmtC(r.balanceDue), fmtDateS(r.dueDate), r.status, r.daysOverdue || 0])}
-                />
-              </div>
-            )}
-          </div>
-
-          {/* ── 5. ACCOUNTS PAYABLE ── */}
-          <div className="fin-section">
-            <SectionHead title={`${N()}. Accounts Payable`} />
-            <Grid2
-              left={{
-                title: 'Payables Overview',
-                cols: ['Metric', 'Value'],
-                rows: [
-                  ['Total Payables',    `${fmtC(totalAllAP)} RWF`],
-                  ['Outstanding',       `${fmtC(totalOutstandingAP)} RWF`],
-                  ['Overdue',           `${fmtC(totalOverdueAP)} RWF`],
-                  ['Overdue Payments',  `${d.allPayables.filter(p => p.status === 'OVERDUE').length}`],
-                ],
-                foot: ['Payment Rate', `${pct(totalAllAP - totalOutstandingAP, totalAllAP)}%`],
-              }}
-              right={{
-                title: 'AP Status Breakdown',
-                cols: ['Status', 'Count', 'Amount (RWF)'],
-                rows: [
-                  ['Paid',         d.allPayables.filter(p => p.status === 'PAID').length,         fmtC(d.allPayables.filter(p => p.status === 'PAID').reduce((s, p) => s + safeNum(p.totalAmountDue), 0))],
-                  ['Pending',      d.allPayables.filter(p => p.status === 'PENDING').length,      fmtC(d.allPayables.filter(p => p.status === 'PENDING').reduce((s, p) => s + safeNum(p.balanceDue), 0))],
-                  ['Partial Paid', d.allPayables.filter(p => p.status === 'PARTIAL_PAID').length, fmtC(d.allPayables.filter(p => p.status === 'PARTIAL_PAID').reduce((s, p) => s + safeNum(p.balanceDue), 0))],
-                  ['Overdue',      d.allPayables.filter(p => p.status === 'OVERDUE').length,      fmtC(totalOverdueAP)],
-                ],
-                noRA: true,
-              }}
-            />
-            {d.allPayables.filter(p => p.status !== 'PAID').length > 0 && (
-              <div style={{ marginTop: 12 }}>
-                <T
-                  title="Outstanding Payables (Top 10)"
-                  noRA
-                  cols={['Account #', 'Vendor', 'Balance (RWF)', 'Due Date', 'Status', 'Days Overdue']}
-                  rows={d.allPayables
-                    .filter(p => p.status !== 'PAID')
-                    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
-                    .slice(0, 10)
-                    .map(p => [p.accountNumber, p.vendorName, fmtC(p.balanceDue), fmtDateS(p.dueDate), p.status, p.daysOverdue || 0])}
-                />
-              </div>
-            )}
-          </div>
-
-          {/* ── 7. COMPLIANCE & RECOMMENDATIONS ── */}
-          <div className="fin-section">
-            <SectionHead title={`${N()}. Compliance & Recommendations`} />
-            <div className="fin-grid-2">
-              {/* Left — compliance checklist */}
-              <div>
-                <div className="fin-table-box-title">Compliance Checklist</div>
-                <ul className="fin-compliance-list">
-                  {[
-                    'All financial transactions are recorded and auditable',
-                    'Revenue recognition follows accrual accounting principles',
-                    'Expense tracking categorized per accounting standards',
-                    'Cash flow statement follows direct method',
-                    'All receivables and payables tracked with aging analysis',
-                  ].map((item, i) => (
-                    <li key={i}><span className="fin-compliance-check">✓</span>{item}</li>
-                  ))}
-                </ul>
-              </div>
-              {/* Right — recommendations or empty */}
-              <div>
-                {d.profitLoss.recommendations?.length > 0 ? (
-                  <>
-                    <div className="fin-table-box-title">Recommendations</div>
-                    <ul className="fin-insight-list" style={{ paddingLeft: 16 }}>
-                      {d.profitLoss.recommendations.slice(0, 5).map((r, i) => (
-                        <li key={i} style={{ color: '#92400e' }}>{clean(r)}</li>
-                      ))}
-                    </ul>
-                  </>
-                ) : (
-                  <>
-                    <div className="fin-table-box-title">Recommendations</div>
-                    <p style={{ fontSize: 11, color: '#6b7280', marginTop: 8 }}>
-                      All financial indicators are within acceptable parameters. No critical recommendations at this time.
-                    </p>
-                  </>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* ── SIGNATURE + FOOTER (never split) ── */}
+          {/* SIGNATURE + FOOTER */}
           <div className="fin-signature-footer-block">
             <div className="fin-signature-grid">
               <div className="fin-signature-box">
@@ -875,90 +764,6 @@ const FinancialReportPage = () => {
           </div>
 
         </div>
-      ); })()}
-
-      {/* ── On-screen collapsible panels (non-PDF view) ── */}
-      {reportData && (
-        <div className="space-y-4">
-
-          {/* P&L collapsible */}
-          <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-            <button onClick={() => toggleSection('profitLoss')}
-              className="w-full px-6 py-4 flex items-center justify-between bg-gray-50 hover:bg-gray-100 transition-colors">
-              <div className="flex items-center gap-3">
-                <FileText className="w-5 h-5 text-gray-600" />
-                <span className="text-base font-semibold text-gray-800">Profit &amp; Loss Detail</span>
-              </div>
-              {expandedSections.profitLoss ? <ChevronUp className="w-5 h-5 text-gray-500" /> : <ChevronDown className="w-5 h-5 text-gray-500" />}
-            </button>
-            {expandedSections.profitLoss && (
-              <div className="p-6 grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="bg-green-50 rounded-lg p-4 border border-green-100">
-                  <p className="text-xs text-gray-500 mb-1">Total Revenue</p>
-                  <p className="text-xl font-bold text-green-700">{fmtC(d.profitLoss.revenue?.totalRevenue)} RWF</p>
-                </div>
-                <div className="bg-red-50 rounded-lg p-4 border border-red-100">
-                  <p className="text-xs text-gray-500 mb-1">Total Costs</p>
-                  <p className="text-xl font-bold text-red-700">
-                    {fmtC(safeNum(d.profitLoss.costOfGoodsSold?.totalCOGS) + safeNum(d.profitLoss.operatingExpenses?.totalOperatingExpenses))} RWF
-                  </p>
-                </div>
-                <div className={`${d.profitLoss.netProfit >= 0 ? 'bg-green-50 border-green-100' : 'bg-red-50 border-red-100'} rounded-lg p-4 border`}>
-                  <p className="text-xs text-gray-500 mb-1">Net Profit</p>
-                  <p className={`text-xl font-bold ${d.profitLoss.netProfit >= 0 ? 'text-green-700' : 'text-red-700'}`}>
-                    {d.profitLoss.netProfit >= 0 ? '+' : ''}{fmtC(d.profitLoss.netProfit)} RWF
-                  </p>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Cash Flow collapsible */}
-          <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-            <button onClick={() => toggleSection('cashFlow')}
-              className="w-full px-6 py-4 flex items-center justify-between bg-gray-50 hover:bg-gray-100 transition-colors">
-              <div className="flex items-center gap-3">
-                <Activity className="w-5 h-5 text-gray-600" />
-                <span className="text-base font-semibold text-gray-800">Cash Flow Summary</span>
-              </div>
-              {expandedSections.cashFlow ? <ChevronUp className="w-5 h-5 text-gray-500" /> : <ChevronDown className="w-5 h-5 text-gray-500" />}
-            </button>
-            {expandedSections.cashFlow && (
-              <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="bg-green-50 rounded-lg p-4 border border-green-100">
-                  <p className="text-xs text-gray-500 mb-1">Total Cash Inflow</p>
-                  <p className="text-xl font-bold text-green-700">+{fmtC(d.cashFlow.cashInflows?.totalCashInflow)} RWF</p>
-                </div>
-                <div className="bg-red-50 rounded-lg p-4 border border-red-100">
-                  <p className="text-xs text-gray-500 mb-1">Total Cash Outflow</p>
-                  <p className="text-xl font-bold text-red-700">-{fmtC(d.cashFlow.cashOutflows?.totalCashOutflow)} RWF</p>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Compliance note */}
-          <div className="bg-amber-50 border-l-4 border-amber-500 rounded-lg p-5">
-            <h3 className="text-sm font-bold text-gray-800 mb-3 flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 text-amber-600" /> Compliance &amp; Audit Notes
-            </h3>
-            <ul className="space-y-1.5 text-sm text-gray-700">
-              {[
-                'All financial transactions are recorded and auditable',
-                'Revenue recognition follows accrual accounting principles',
-                'Expense tracking categorized per accounting standards',
-                'Cash flow statement follows direct method',
-                'All receivables and payables are tracked with aging analysis',
-              ].map((item, i) => (
-                <li key={i} className="flex items-start gap-2">
-                  <CheckCircle className="w-4 h-4 text-green-600 mt-0.5 flex-shrink-0" />
-                  <span>{item}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-        </div>
       )}
 
       {/* Empty state */}
@@ -966,7 +771,11 @@ const FinancialReportPage = () => {
         <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-12 text-center">
           <FileText className="w-16 h-16 text-gray-300 mx-auto mb-4" />
           <p className="text-gray-500 text-lg mb-2">No report generated yet</p>
-          <p className="text-gray-400 text-sm">Select a reporting period and click "Generate Report" to view comprehensive financial data</p>
+          <p className="text-gray-400 text-sm">
+            {!reportType
+              ? 'Select a report type, choose your date range, then click "Generate"'
+              : 'Choose your date range and click "Generate" to view the report'}
+          </p>
         </div>
       )}
     </div>

@@ -406,6 +406,17 @@ class OrderApiService {
     });
   }
 
+  // Add this method to orderApiService.js
+  async getExpenses(token, startDate, endDate) {
+    const params = new URLSearchParams();
+    if (startDate) params.append('startDate', startDate);
+    if (endDate) params.append('endDate', endDate);
+    return this.request(`/expenses?${params.toString()}`, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  }
+
 }
 
 const orderApiService = new OrderApiService();
